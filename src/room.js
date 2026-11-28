@@ -169,14 +169,18 @@ export class GameRoom extends DurableObject {
       case 'f': if (p && this.sim.state === 'play') this.sim.fold(p); break;
       case 'd': if (p && this.sim.state === 'play') this.sim.drop(p); break;
       case 'ping': if (Number.isFinite(m.at)) this.send(c, {t:'pong', at:m.at}); break;
-      case 'start': if (this.lobby && c === this.host()) this.startGame(); break;
+      case 'start': if ((this.lobby || this.sim.state === 'over') && c === this.host()) this.startGame(); break;
       case 'map': if (c === this.host() && this.lobby){ this.mapKind = m.v === 'classic' ? 'classic' : 'world'; this.sendHost(true); } break;
       case 'auto': if (c === this.host()){ this.auto = !!m.on; if (!this.auto) this.autoAt = 0; this.sendHost(true); } break;
       case 'v':
         /* spectate: follow another strand (its id), or null to go back to your own. Your own strand waits where it is. */
         c.watch = Number.isInteger(m.id) && this.sim.players.some(o => o.id === m.id) ? m.id : null;
         if (p && c.watch != null){ p.tx = p.s.head.x; p.ty = p.s.head.y; }
+        /* the whole-map view while spectating: this client is sent everything, not just what is near the strand it follows */
+        c.full = !!m.full && (c.watch != null || c.watcher);
         break;
+      /* the host, on the results screen: a new game straight away, or back to the lobby now */
+      case 'lobby': if (c === this.host() && !this.lobby && this.sim.state === 'over') this.toLobby(true, false); break;
     }
   }
   join(c, m){
@@ -327,7 +331,7 @@ export class GameRoom extends DurableObject {
     });
     const F = sim.frags.map(f => ({x:f.s.head.x, y:f.s.head.y, e:f.fresh != null ? [f.id, r1(f.s.head.x), r1(f.s.head.y), r3(f.s.heading), r1(Math.max(0, f.fresh)), f.fade == null ? -1 : r1(f.fade)] : [f.id, r1(f.s.head.x), r1(f.s.head.y), r3(f.s.heading)]}));
     const X = this.fxQ.splice(0).map(e => ({x:e.x, y:e.y, e:[Math.round(e.x), Math.round(e.y), e.col, Math.round(e.r || 26), e.dur || 0.5, e.kind === 'frost' ? 2 : e.flash ? 1 : 0]}));   /* last: 0 ring, 1 flash, 2 frost */
-    const near = (c, x, y, mx = 0) => Math.abs(x - c.cx) < VIEW_X + mx && Math.abs(y - c.cy) < VIEW_Y + mx;
+    const near = (c, x, y, mx = 0) => c.full || Math.abs(x - c.cx) < VIEW_X + mx && Math.abs(y - c.cy) < VIEW_Y + mx;
     const every = n => this.k % n === 0;
     const mapMsg = every(8) ? JSON.stringify(Object.assign({t:'m'}, this.game.MAP.netState())) : null;
     const scores = every(HZ) ? JSON.stringify(this.scoresMsg()) : null;

@@ -26,7 +26,7 @@ function create(o){
   /* o.version: the page's own version, or a function returning it (the page learns it from /version after loading) */
   const pageVersion = () => typeof o.version === 'function' ? o.version() : o.version;
   let lobby = false, isHost = false, hostName = '', auto = false, autoEnd = 0, worldSize = 0, mapKind = 'world';   /* the room's lobby before a game, and who can start it */
-  let ws = null, meId = null, seed = null, state = 'connecting', tl = 0, tlAt = 0, offset = null, rtt = 0.08, url = '', name = '', watchOnly = false, watchId = null;
+  let ws = null, meId = null, seed = null, state = 'connecting', tl = 0, tlAt = 0, offset = null, rtt = 0.08, url = '', name = '', watchOnly = false, watchId = null, full = false;
   let lastSend = 0, lastAim = null, retry = 0, closedByUs = false;
   /* a random token for this tab only (gone when the tab closes): lets a refresh or a dropped connection take your strand back */
   let tok = null;
@@ -89,7 +89,7 @@ function create(o){
         else { N.clear(); nucs = []; }   /* rejoining the same map: the server sends the nearby letters again */
         state = STATES[m.st] || m.st; tl = m.tl; tlAt = now();
         if (meId != null) mirror(meId).name = 'You';
-        if (watchId != null) send({t:'v', id:watchId});   /* after a reconnect or a new round, keep watching */
+        if (watchId != null || (watchOnly && full)) send({t:'v', id:watchId, full});   /* after a reconnect or a new round, keep watching */
         hooks.welcome(m); break;
       case 'r': {
         roster.clear();
@@ -284,7 +284,8 @@ function create(o){
     drop(){ send({t:'d'}); },
     standings(){ return players.filter(p => roster.has(p.id) || p.id === meId).map(p => ({p, score:complexity(p)})).sort((a, b) => b.score - a.score); },
     close(){ closedByUs = true; if (ws) ws.close(); },
-    spectate(id){ watchId = id == null ? null : id; send({t:'v', id:watchId}); },
+    spectate(id, wholeMap){ watchId = id == null ? null : id; if (wholeMap != null) full = !!wholeMap; if (watchId == null && !watchOnly) full = false; send({t:'v', id:watchId, full}); },
+    lobbyNow(){ send({t:'lobby'}); },
     start(){ send({t:'start'}); },
     setAuto(on){ send({t:'auto', on:!!on}); },
     setMap(kind){ send({t:'map', v:kind}); },

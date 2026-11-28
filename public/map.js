@@ -150,7 +150,7 @@ function setWorldLook(o){
   const key = L => JSON.stringify([L.colours || {}, L.coloursLow || {}, L.hueShift || 0]), recol = key(Object.assign({}, LOOK_BASE, o || {})) !== key(look);
   look = Object.assign({}, LOOK_BASE, o || {});
   if (recol && surf) surf.recolour(look.colours, lowsOf(look));
-  mini.dirty = true; clearChunks();
+  mini.dirty = true; over.dirty = true; clearChunks();
 }
 const PLACE_NAME = {lagoon:'TIDE-POOL LAGOON', flats:'HIGHLANDS', island:'VOLCANIC ISLAND', chimneys:'WHITE CHIMNEYS', ice:'ICE VEINS', ridge:'OCEAN RIDGE'};
 const MEND_E = 0.62;   /* the generated world's ice mends at this elevation and above (the top two swimmable bands) */
@@ -465,7 +465,7 @@ function storeChunk(key, c){
   while ((chunkBytes > CHUNK_BYTES || chunks.size > 64) && chunks.size > 1){ const k = chunks.keys().next().value; chunkBytes -= chunks.get(k).__b || 0; chunks.delete(k); }
 }
 function clearChunks(){ chunks.clear(); jobs.clear(); chunkBytes = 0; }
-function dirty(cx, cy){ const k = Math.floor(cx / CH) + ',' + Math.floor(cy / CH), c = chunks.get(k); if (c){ chunkBytes -= c.__b || 0; chunks.delete(k); } jobs.delete(k); mini.dirty = true; }
+function dirty(cx, cy){ const k = Math.floor(cx / CH) + ',' + Math.floor(cy / CH), c = chunks.get(k); if (c){ chunkBytes -= c.__b || 0; chunks.delete(k); } jobs.delete(k); mini.dirty = true; over.dirty = true; }
 const hash = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 /* the microscope look (lens.js) can draw the ground out of focus: each chunk is blurred once, when it is made.
    It is drawn with a margin first, so neighbouring chunks blur into each other without seams */
@@ -833,20 +833,23 @@ function drawWarnings(g, camX, camY, vw, vh, t, early, text){
 let label = (g, t, x, y) => { g.font = '800 42px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(230,235,255,.13)'; g.fillText(t, x, y); };
 
 /* ---------- minimap: the whole map drawn once at one pixel per cell ---------- */
-const mini = {c:null, dirty:true};
-function buildMinimap(){
-  const c = mini.c || document.createElement('canvas'); c.width = GW; c.height = GH;
-  const g = c.getContext && c.getContext('2d'); if (!g){ mini.dirty = false; return; }   /* no canvas (a server room): nothing to draw */
-  const img = g.createImageData(GW, GH);
+const mini = {c:null, dirty:true, R:1};
+/* the whole-map view (spectating): the minimap's look at three pixels a cell, built when first asked for */
+const over = {c:null, dirty:true, R:3};
+function buildMinimap(M = mini){
+  const R = world ? M.R : 1, PW = GW * R, PH = GH * R;
+  const c = M.c || document.createElement('canvas'); c.width = PW; c.height = PH;
+  const g = c.getContext && c.getContext('2d'); if (!g){ M.dirty = false; return; }   /* no canvas (a server room): nothing to draw */
+  const img = g.createImageData(PW, PH);
   if (world){
     /* the world's own look (fill, outlines, walls, colours), with half the bands: wall, shallows (1-2), middle (3-4),
        deep (5-6) and black. At one pixel per 50 px cell the full seven bands are a blur of rings; four read at a glance */
     const WG = window.WorldGen, T = WG.T, BR = WG.BRIGHT, Lk = look, col = [0, 0, 0], [d0, d1, d2] = Lk.deep;
     const CUT = [T[0], T[2], T[4], T[6]], REP = [0, 1.5, 3.5, 5.5];
     const brAt = r => { const k = Math.floor(r), f = r - k, v = BR[k] + (BR[Math.min(6, k + 1)] - BR[k]) * f; return Math.max(0, 1 - (1 - v) * Lk.depth); };
-    const band = new Uint8Array(GW * GH), cols = new Float32Array(GW * GH * 3), low = [0, 0, 0], hs = shifting(Lk);
-    for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++){
-      const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, e = surf.elev(x, y), n = cy * GW + cx;
+    const band = new Uint8Array(PW * PH), cols = new Float32Array(PW * PH * 3), low = [0, 0, 0], hs = shifting(Lk);
+    for (let cy = 0; cy < PH; cy++) for (let cx = 0; cx < PW; cx++){
+      const x = (cx + 0.5) * CELL / R, y = (cy + 0.5) * CELL / R, e = surf.elev(x, y), n = cy * PW + cx;
       let b = 0; while (b < 4 && e < CUT[b]) b++; band[n] = b;
       /* with hue shifting, the colour part way down for this coarse band */
       if (hs){ surf.colour2(x, y, col, low); const f = (6 - REP[Math.min(3, b)]) / 6; for (let k = 0; k < 3; k++) col[k] = low[k] + (col[k] - low[k]) * f; } else surf.colour(x, y, col);
@@ -854,8 +857,8 @@ function buildMinimap(){
     }
     /* a little more fill than the big map, so the overview never goes all black; lines where the coarse band changes */
     const fill = Math.max(Lk.fill, 0.3), line = Math.max(Lk.line, Lk.fill < 0.5 ? 0.6 : 0);
-    for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++){
-      const n = cy * GW + cx, b = band[n], o = n * 4, cr = cols[n * 3], cg = cols[n * 3 + 1], cb = cols[n * 3 + 2];
+    for (let cy = 0; cy < PH; cy++) for (let cx = 0; cx < PW; cx++){
+      const n = cy * PW + cx, b = band[n], o = n * 4, cr = cols[n * 3], cg = cols[n * 3 + 1], cb = cols[n * 3 + 2];
       let r = d0, gg = d1, bb = d2;
       if (b < 4){
         const m = brAt(REP[b]) * 1.15;
@@ -863,21 +866,27 @@ function buildMinimap(){
         if (b === 0 && Lk.wall > fill * m){ r = d0 + (cr * Lk.wall - d0); gg = d1 + (cg * Lk.wall - d1); bb = d2 + (cb * Lk.wall - d2); }
       }
       /* an edge: a neighbour (right or below) is a shallower coarse band; the line takes the shallower band's brightness */
-      const nb = Math.min(cx < GW - 1 ? band[n + 1] : b, cy < GH - 1 ? band[n + GW] : b, cx > 0 ? band[n - 1] : b, cy > 0 ? band[n - GW] : b);
+      const nb = Math.min(cx < PW - 1 ? band[n + 1] : b, cy < PH - 1 ? band[n + PW] : b, cx > 0 ? band[n - 1] : b, cy > 0 ? band[n - PW] : b);
       if (line > 0 && nb < b){ const mm = 1 - Lk.lineFade * (1 - brAt(REP[nb])) * 0.8; r += (cr * mm - r) * line; gg += (cg * mm - gg) * line; bb += (cb * mm - bb) * line; }
       img.data[o] = Math.min(255, r); img.data[o + 1] = Math.min(255, gg); img.data[o + 2] = Math.min(255, bb); img.data[o + 3] = 255;
     }
     /* active lava, at its fullest */
-    const hot = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) return; const o = (cy * GW + cx) * 4; img.data[o] = 235; img.data[o + 1] = 96; img.data[o + 2] = 36; };
+    const st = CELL / 2 / R, hot = (x, y) => { const cx = Math.floor(x / CELL * R), cy = Math.floor(y / CELL * R); if (cx < 0 || cy < 0 || cx >= PW || cy >= PH) return; const o = (cy * PW + cx) * 4; img.data[o] = 235; img.data[o + 1] = 96; img.data[o + 2] = 36; };
     for (const q of lavas){
-      if (q.kind === 'pool'){ for (let y = q.y - q.r1; y <= q.y + q.r1; y += CELL / 2) for (let x = q.x - q.r1; x <= q.x + q.r1; x += CELL / 2) if (Math.hypot(x - q.x, y - q.y) <= q.r1) hot(x, y); continue; }
-      for (let k = 1; k < q.pts.length; k++){ const A = q.pts[k - 1], B = q.pts[k], n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / (CELL / 2)); for (let j = 0; j <= n; j++) hot(A.x + (B.x - A.x) * j / n, A.y + (B.y - A.y) * j / n); }
+      if (q.kind === 'pool'){ for (let y = q.y - q.r1; y <= q.y + q.r1; y += st) for (let x = q.x - q.r1; x <= q.x + q.r1; x += st) if (Math.hypot(x - q.x, y - q.y) <= q.r1) hot(x, y); continue; }
+      for (let k = 1; k < q.pts.length; k++){ const A = q.pts[k - 1], B = q.pts[k], n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / st); for (let j = 0; j <= n; j++) hot(A.x + (B.x - A.x) * j / n, A.y + (B.y - A.y) * j / n); }
     }
-    g.putImageData(img, 0, 0); mini.c = c; mini.dirty = false; return;
+    g.putImageData(img, 0, 0); M.c = c; M.dirty = false; return;
   }
   const rgb = COL.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
   for (let i = 0; i < grid.length; i++){ const t = grid[i], mt = CELLS[t].mini ? K[CELLS[t].mini] : t, [r, gg, b] = rgb[mt], o = i * 4; img.data[o] = Math.min(255, r * 1.6 + 8); img.data[o + 1] = Math.min(255, gg * 1.6 + 8); img.data[o + 2] = Math.min(255, b * 1.6 + 10); img.data[o + 3] = 255; }
-  g.putImageData(img, 0, 0); mini.c = c; mini.dirty = false;
+  g.putImageData(img, 0, 0); M.c = c; M.dirty = false;
+}
+/* the whole map as one picture, in map coordinates (the caller's transform places it), for the whole-map view */
+function drawOverview(g){
+  const M = world ? over : mini; if (M.dirty) buildMinimap(M);
+  if (!M.c) return;
+  g.imageSmoothingEnabled = true; g.drawImage(M.c, 0, 0, GW * CELL, GH * CELL);
 }
 /* the part of the map the minimap shows: the lobby's pool and a margin, or the whole world */
 function miniView(){
@@ -951,7 +960,7 @@ function randomOf(types){
 }
 
 return {get W(){ return W; }, get H(){ return H; }, get world(){ return world; }, get surface(){ return surf; }, get worldHash(){ return world ? worldHash : 0; }, get worldLook(){ return JSON.parse(JSON.stringify(look)); }, setWorldLook, LOOK_BASE, CELL, K, CELLS, generate, update, typeAt, cellAt, solidAt, speedAt, flowAt, zoneAt, shelterAt, saltAt, smokerAt, lowTide, poolAt,
-  spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, drawMinimap,
+  spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, drawMinimap, drawOverview,
   setLabelDrawer:f => { label = f; },
   get lavas(){ return lavas; }, lavaAt, lavaNear, lowsOf, warm, setLow,
   get lobby(){ return lobby; }, get tide(){ return tide; }, get springs(){ return springs; }, get smokers(){ return smokers; }, get rafts(){ return rafts; }, get pools(){ return pools; },

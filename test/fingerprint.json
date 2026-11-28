@@ -14,16 +14,16 @@
       "messages": 20
     },
     "777": {
-      "snaps": "56ef5259669b2cb6",
-      "end": "Sponge:17 Spite:11 AUG:10 Comet:9 Gull:9 Hermit:6 Rancor:6 Feud:3 Scrap:3 Sentinel:0",
-      "said": "44da0c92a20a7ea4",
-      "messages": 14
+      "snaps": "f8f7451c5e3f70e2",
+      "end": "Sponge:14 Spite:11 AUG:10 Feud:9 Comet:9 Scrap:9 Gull:7 Sentinel:6 Rancor:6 Hermit:3",
+      "said": "beafc97d80ecb821",
+      "messages": 12
     },
     "12345": {
-      "snaps": "53ef59d226dd34a0",
-      "end": "Sponge:16 Scout:11 Razor:7 Burrow:6 Grudge:6 Stillwater:3 Hoarder:3 Shelly:3 AUG:3 Sentinel:0",
-      "said": "7355d66717d901c9",
-      "messages": 12
+      "snaps": "da74ca3a9708e9fe",
+      "end": "Grudge:16 Hoarder:13 Burrow:10 Stillwater:9 Scout:9 Razor:6 Sentinel:6 Shelly:6 AUG:3 Sponge:0",
+      "said": "c59dcf5851c51a82",
+      "messages": 14
     }
   }
 }

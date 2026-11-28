@@ -120,12 +120,12 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
   background:var(--surface);color:var(--ink);font:700 13px/1.2 var(--font-body);cursor:pointer;box-shadow:0 4px 18px rgb(0 0 0/.35)}
 .newver:hover{border-color:var(--ink)}
 /* a room's lobby: who is here, and Start for the host */
-.lobbybar{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 5px 5px 14px;border-radius:99px;z-index:4;
-  background:var(--glass);border:1px solid var(--edge);box-shadow:0 2px 10px rgb(0 0 0 / .18);font-size:13px;color:var(--muted);max-width:calc(100% - 20px)}
-.lobbybar b{color:var(--ink)}
-.lobbybar .btn{height:32px}
-.lobbybar.wait{padding-right:14px}
-.lobbybar .auto{display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap}
+/* the lobby: the host's Start button, alone at the top */
+.lobbybar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:4}
+.lobbybar .btn{box-shadow:0 2px 10px rgb(0 0 0 / .25)}
+/* the results card: the next step, side by side */
+.endBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.sheet .auto{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;justify-self:center}
 .lobbybar .auto input{accent-color:var(--stain);margin:0}
 @media (max-width:760px){ .lobbybar{top:52px} }
 /* spectating: a bar at the bottom middle with whose view this is */
@@ -284,7 +284,10 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
 @keyframes pop{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--stain) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 .hint{animation:pulse 1.2s ease-in-out infinite;border-color:var(--stain)!important}
 @media (max-width:760px){ .coach{top:52px} }
-@media (max-width:760px){ .watch{bottom:56px} }
+/* up a row wherever it would cover the buttons at the bottom left (most laptop screens) */
+@media (max-width:1440px){ .watch{bottom:56px} }
+/* messages sit above the spectate bar while it is up */
+@media (max-width:1440px){ #watchBar:not([hidden]) + .toast{bottom:104px} }
 @media (max-width:640px){
   .hud{gap:8px;padding:4px 10px;max-width:calc(100% - 130px)}
   #zone{display:none}
@@ -320,13 +323,12 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
     <button class="btn" type="button" id="bDrop">Drop<kbd>X</kbd></button>
     <button class="btn" type="button" id="bWatch" aria-pressed="false" title="Watch other strands (V)">Watch<kbd>V</kbd></button>
     <button class="btn sm" type="button" id="bLow" aria-pressed="false" aria-label="Low detail" title="Low detail">Lo</button>
-    <button class="btn sm" type="button" id="bLook" aria-pressed="false" aria-label="Outline map" title="Outline map: black ground with coloured edges, so strands stand out (O)" hidden>&#9711;</button>
     <button class="btn sm" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
     <button class="btn sm snd" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button>
     <input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden>
   </div>
 
-  <div class="lobbybar" id="lobbyBar" role="status" hidden><span id="lobbyText"></span><label class="auto" id="autoWrap" title="After each round, the lobby counts down 10 seconds and starts the next one"><input type="checkbox" id="autoBox"> Auto-start next rounds</label><label class="auto" id="mapWrap" title="Play the old painted map instead of the generated world, as a fallback (for example if a Chromebook runs slowly)"><input type="checkbox" id="mapBox"> Classic map</label><button class="btn go" type="button" id="bStart">Start game</button></div>
+  <div class="lobbybar" id="lobbyBar" hidden><button class="btn go" type="button" id="bStart">Start game</button></div>
   <div class="coach" id="coach" role="status" aria-live="polite" hidden><span class="n" id="coachN"></span><div><b id="coachT"></b><p id="coachX"></p><p class="note" id="coachNote"></p><p class="tip" id="coachTip" hidden></p></div><button class="alt" type="button" id="coachSkip">Skip</button></div>
   <aside class="dev" id="dev" aria-label="Developer tools" hidden></aside>
   <div class="watch" id="watchBar" role="group" aria-label="Spectating" hidden>
@@ -334,6 +336,7 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
     <span class="who" aria-live="polite"><b id="wName"></b><small id="wNote"></small></span>
     <button class="btn sm" type="button" id="wNext" aria-label="Next strand" title="Next (→)">&#9654;</button>
     <button class="btn" type="button" id="wTour" aria-pressed="false" title="Move to the next strand every 15 seconds">Tour</button>
+    <button class="btn sm" type="button" id="wMap" aria-pressed="false" aria-label="Whole map" title="Whole map (G)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
     <button class="btn sm" type="button" id="wStop" aria-label="Stop watching" title="Back to your strand (V)">&times;</button>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
@@ -443,13 +446,14 @@ const working = p => world.working(p), has = (p, fn) => world.has(p, fn), comple
 const L = {get players(){ return world.players; }, get nucs(){ return world.nucs; }, get frags(){ return world.frags; }};
 
 /* ---------- spectating: the camera follows another strand; your own waits where it is ---------- */
-let watchId = null, tour = false, tourT = 0, watchOnly = false;
+let watchId = null, tour = false, tourT = 0, watchOnly = false, fullMap = false;
 /* whose view the screen shows: the strand being watched, or yours */
 const focusP = () => (watchId != null && L.players.find(p => p.id === watchId)) || me;
 const others = () => L.players.filter(p => p !== me && (!net || net.inRoster(p.id))).sort((a, b) => a.id - b.id);
 function watch(p){
   watchId = p ? p.id : null; tourT = 0;
-  if (net) net.spectate(watchId);
+  if (watchId == null && !watchOnly && fullMap){ fullMap = false; $('wMap').setAttribute('aria-pressed', 'false'); }
+  if (net) net.spectate(watchId, fullMap);
   camT = null;   /* jump straight there */
   $('watchBar').hidden = watchId == null;
   $('bWatch').setAttribute('aria-pressed', watchId != null);
@@ -463,6 +467,14 @@ function cycle(d){
 }
 function stopWatching(){ if (watchOnly) return; tour = false; $('wTour').setAttribute('aria-pressed', 'false'); watch(null); }
 function setTour(on){ tour = on; tourT = 0; $('wTour').setAttribute('aria-pressed', on); }
+/* the whole-map view, while spectating: the camera pulls back to show the entire map (in a room, the server then sends
+   this tab every strand, not just those near the one followed) */
+const watching = () => watchOnly || watchId != null;
+function setFullMap(on){
+  fullMap = !!on && watching(); camT = null;
+  $('wMap').setAttribute('aria-pressed', fullMap);
+  if (net) net.spectate(watchId, fullMap);
+}
 function renderWatch(){
   const p = watchId != null ? focusP() : null; if (!p || p === me) return;
   const rows = world.standings(), rank = rows.findIndex(r => r.p === p) + 1;
@@ -644,9 +656,20 @@ function showEnd(rows){
   $('sheet').innerHTML = `<h2>${!me ? 'Round over' : place === 1 ? 'Most complex strand in the soup' : 'Time. You placed ' + place + ' of ' + rows.length}</h2>`
     + `<ol class="rank">${rows.map(r => `<li class="${r.p === me ? 'me' : ''}"><span class="dot" style="--c:var(--${r.p.col})"></span><span>${r.p.name}${r.p.isBot ? `<small class="style">${BOTS.describe(r.p)}</small>` : ''}</span><span>${r.score}</span></li>`).join('')}</ol>`
     + (me ? breakdown(rows) : '')
-    + (net ? `<p class="fine">Back to the lobby in a few seconds. ${net.isHost ? 'You start the next round.' : 'The host starts the next round.'}</p>` : `<button class="btn go" type="button" id="again">Play again</button>`);
+    + (!net ? `<div class="endBtns"><button class="btn go" type="button" id="again">Start new game</button><button class="btn" type="button" id="toStart">Back to start</button></div>`
+      : net.isHost ? `<div class="endBtns"><button class="btn go" type="button" id="again">Start new game</button><button class="btn" type="button" id="toLobby">Return to lobby</button></div>`
+        + `<label class="auto" title="After each round, the lobby counts down 10 seconds and starts the next one"><input type="checkbox" id="autoBox"${net.auto ? ' checked' : ''}> Auto-start next rounds</label>`
+        + `<p class="fine">Otherwise the room goes back to the lobby in a few seconds.</p>`
+      : `<p class="fine">Back to the lobby in a few seconds. The host starts the next round.</p>`);
   $('overlay').hidden = false;
-  if (!net){ $('again').addEventListener('click', () => reset()); $('again').focus(); }
+  /* single player: a new game right away, or the start screen. A room's host: a new game for everyone (straight to a new
+     map), or the lobby now. Everyone else waits for the host */
+  if (!net){ $('again').addEventListener('click', () => { reset(); begin(); }); $('toStart').addEventListener('click', () => reset()); $('again').focus(); }
+  else if (net.isHost){
+    $('again').addEventListener('click', e => { e.target.disabled = true; net.start(); }); $('again').focus();
+    $('toLobby').addEventListener('click', e => { e.target.disabled = true; net.lobbyNow(); });
+    $('autoBox').addEventListener('change', e => net.setAuto(e.target.checked));
+  }
 }
 /* the start screen: Play, Spectate or Learn. In a room, Play picks a name and joins, Spectate watches without a strand,
    and Learn runs the lesson on the home page, which ends by sending you back here */
@@ -1136,7 +1159,8 @@ function drawIceMending(t){
   tx.restore();
 }
 function draw(t){
-  scale = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
+  const whole = fullMap && watching();
+  scale = whole ? Math.min(cw / W, ch / H) * 0.94 : clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
   /* the camera glides after a point between the head and the middle of the body, like the specimen's */
   const nn = fp.s.nodes; let bx = mh.x, by = mh.y;
@@ -1149,7 +1173,8 @@ function draw(t){
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);
   const seen = (x, y, pad) => x > camX - pad && x < camX + vw + pad && y > camY - pad && y < camY + vh + pad;
   /* the ground: cached chunks in view only, then the tide, currents, smokers, geysers, craters and rafts */
-  MAP.drawBase(ctx, camX, camY, vw, vh, t);
+  /* the whole map: one overview picture (the minimap's look, finer) rather than every detailed chunk at once */
+  if (whole) MAP.drawOverview(ctx); else MAP.drawBase(ctx, camX, camY, vw, vh, t);
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
   if (devBiomes) drawBiomes(ctx, vw, vh);
   LENS.drawBack(ctx, camX, camY, cw, ch, scale, t, dpr);
@@ -1182,6 +1207,7 @@ function draw(t){
   for (const p of L.players){
     if (!p.alive) continue;
     const h = p.s.head; if (!seen(h.x, h.y, 80)) continue;   /* names off screen are not drawn */
+    if (whole){ label(tx, p.name, h.x, h.y - 14 / scale, T[p.col], 12 / scale); continue; }   /* names stay readable at any zoom */
     if (p.inv > 0 && Math.floor(t * 8) % 2){ tx.beginPath(); tx.arc(h.x, h.y, 9, 0, TAU); tx.lineWidth = 1.5; tx.strokeStyle = T[p.col]; tx.stroke(); }
     label(tx, p.name, h.x, h.y - 18, T[p.col]);
     if (p.isBot && showThoughts && p.ai.label && seen(h.x, h.y, 100)) label(tx, p.ai.label, h.x, h.y - 32, T.muted, 10);
@@ -1202,7 +1228,7 @@ function draw(t){
   /* warnings sit above the strands: UV flashes and meteorites, earlier with a Detector */
   MAP.drawWarnings(tx, camX, camY, vw, vh, t, SEG.warnEarly(working(fp)), (text, x, y) => label(tx, text, x, y, T.ink, 13));
   for (const f of L.frags){
-    const h = f.s.head; if (!seen(h.x, h.y, 200)) continue;
+    const h = f.s.head; if (whole || !seen(h.x, h.y, 200)) continue;
     label(tx, f.owner === 0 ? 'your lost piece' : 'fragment', h.x, h.y - 16, T.muted, 12);
   }
   drawIceMending(t);
@@ -1223,6 +1249,7 @@ function draw(t){
       tx.beginPath(); tx.moveTo(12, 0); tx.lineTo(-4, -7); tx.lineTo(-4, 7); tx.closePath(); tx.fillStyle = T.stain; tx.fill(); tx.restore();
     }
   }
+  if (whole){ drawStick(); return; }   /* the whole map is on screen: no minimap */
   /* on narrow screens the minimap sits above the action buttons */
   /* the minimap shows the area in play: the lobby's pool, or the whole world */
   const mv = MAP.miniView(), mw = cw < 520 ? 110 : 170, k = mw / mv.w, mhh = mv.h * k, mx = cw - mw - 10, my = ch - mhh - 10 - (cw < 520 ? 50 : 0);
@@ -1328,21 +1355,18 @@ function renderUI(){
 }
 const ORD = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 /* the lobby bar: shown in a room until the host starts the game */
+/* the lobby: just the host's Start button (with the auto-start countdown on it); everyone else sees "Lobby" on the clock */
 function renderLobby(){
-  const on = !!(net && net.lobby && world.state === 'play'), bar = $('lobbyBar');
+  const lb = !!(net && net.lobby && world.state === 'play'), on = lb && net.isHost, bar = $('lobbyBar');
   bar.hidden = !on; if (!on) return;
-  const n = L.players.filter(p => !p.isBot && net.inRoster(p.id)).length;
-  const here = `${n} ${n === 1 ? 'player' : 'players'} here`, left = Math.ceil(net.autoIn);
-  $('lobbyText').innerHTML = left ? `<b>Lobby</b> · ${here} · next round starts in <b>${left}</b>`
-    : net.isHost ? `<b>Lobby</b> · ${here} · practise, then start when everyone is ready` : `<b>Lobby</b> · ${here} · waiting for <b>${net.hostName}</b> to start`;
-  $('bStart').hidden = !net.isHost; $('autoWrap').hidden = !net.isHost; $('autoBox').checked = net.auto;
-  $('mapWrap').hidden = !net.isHost; $('mapBox').checked = net.mapKind === 'classic';
-  if (net.isHost && WANT_CLASSIC && !renderLobby.asked){ renderLobby.asked = true; if (net.mapKind !== 'classic') net.setMap('classic'); }
-  bar.classList.toggle('wait', !net.isHost);
+  const left = Math.ceil(net.autoIn), txt = left ? `Start game (${left})` : 'Start game';
+  if ($('bStart').textContent !== txt) $('bStart').textContent = txt;
+  /* ?map=classic: the host's room plays the old painted map */
+  if (WANT_CLASSIC && !renderLobby.asked){ renderLobby.asked = true; if (net.mapKind !== 'classic') net.setMap('classic'); }
 }
 function renderClock(){
   const s = Math.ceil(world.timeLeft);
-  $('time').textContent = world.lobby ? (lesson ? 'Learn' : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('time').textContent = world.lobby ? (lesson ? 'Learn' : net && net.autoIn ? `Starts in ${Math.ceil(net.autoIn)}` : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   renderLobby();
   const fp = focusP(); if (!fp) return;
   $('score').textContent = complexity(fp);
@@ -1539,12 +1563,12 @@ try {
 { const q = new URLSearchParams(location.search).get('look'); if (q) looks.slot = /^(lines|outline)$/.test(q) ? 'lines' : 'filled'; }
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+let lookWorld = null;   /* whether the look settings last synced for the generated world (it has them) or the classic map */
 function applyLook(){
-  MAP.setWorldLook(looks[looks.slot]); $('bLook').setAttribute('aria-pressed', looks.slot === 'lines');
+  MAP.setWorldLook(looks[looks.slot]);
   try { localStorage.setItem('soup2.looks', JSON.stringify(looks)); } catch(e){}
 }
 const toggleLook = () => { if (!MAP.world) return; looks.slot = looks.slot === 'filled' ? 'lines' : 'filled'; applyLook(); syncLookPanel(); };
-$('bLook').addEventListener('click', toggleLook);
 const LOOK_SLIDERS = [['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
 function lookPanel(){
   return `<p class="note" id="lkNote" hidden>Only the generated world uses these; this is the classic map.</p>`
@@ -1740,12 +1764,11 @@ function wireLookPanel(){
 }
 $('bRec').addEventListener('click', () => openPanel(true));
 $('bStart').addEventListener('click', () => { if (net && net.isHost) net.start(); });
-$('autoBox').addEventListener('change', e => { if (net && net.isHost) net.setAuto(e.target.checked); });
-$('mapBox').addEventListener('change', e => { if (net && net.isHost) net.setMap(e.target.checked ? 'classic' : 'world'); });
 $('bWatch').addEventListener('click', () => { if (watchId == null) cycle(1); else stopWatching(); });
 $('wPrev').addEventListener('click', () => { setTour(false); cycle(-1); });
 $('wNext').addEventListener('click', () => { setTour(false); cycle(1); });
 $('wTour').addEventListener('click', () => setTour(!tour));
+$('wMap').addEventListener('click', () => setFullMap(!fullMap));
 $('wStop').addEventListener('click', stopWatching);
 $('trk').addEventListener('click', () => openPanel(true));
 $('bClose').addEventListener('click', () => openPanel(false));
@@ -1779,6 +1802,7 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'ArrowRight' || e.key === ']') && (watchId != null || watchOnly)){ e.preventDefault(); setTour(false); cycle(1); }
   else if ((e.key === 'ArrowLeft' || e.key === '[') && (watchId != null || watchOnly)){ e.preventDefault(); setTour(false); cycle(-1); }
   else if (e.key === 'Escape' && watchId != null) stopWatching();
+  else if ((e.key === 'g' || e.key === 'G') && watching()) setFullMap(!fullMap);
   else if (DEV && (e.key === 'b' || e.key === 'B')) toggleBiomes();
   else if (e.key === 't' || e.key === 'T') { showThoughts = !showThoughts; say(showThoughts ? 'Showing what the bots are thinking.' : 'Bot thoughts hidden.'); }
 });
@@ -1799,7 +1823,7 @@ function start(){
   let last = performance.now(), fpsT = 0, fpsN = 0, acc = 0;
   (function frame(now){
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; W = MAP.W; H = MAP.H;
-    if ($('bLook').hidden === !!MAP.world){ $('bLook').hidden = !MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
+    if (lookWorld !== !!MAP.world){ lookWorld = !!MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
     fpsT += raw; fpsN++; if (fpsT >= 1)   /* real time, so a frame rate under 10 is reported as it is */{ window.__fps = fpsN / fpsT; fpsT = 0; fpsN = 0; watchSpeed(); }
     /* steps of 1/60 s, as in the specimen, so swimming feels the same at any frame rate. When frames are slow, steps of
        up to 1/30 s (the server's rate) and at most three a frame, so a slow device does not spend each frame catching

@@ -496,16 +496,20 @@ function create(opts){
     if (fragT <= 0){ fragT = FRAG_EVERY; if (frags.length < 4 && !lobby) spawnFrag(); }
   }
   /* a strand takes a fragment onto its tail end. Loose letters at the front of the fragment fall away so it joins at its
-     first structure, and the taker's own loose tail letters fall away so it attaches right behind the last one.
-     Returns how many letters joined (0 if none) */
+     first structure. The fragment goes in right behind the taker's last folded segment, and the taker's own loose letters
+     (not yet folded) move along to stay at the very end, after it. Returns how many letters joined (0 if none) */
   function take(p, f){
     const sg = f.s.segments.filter(g => g.fn), k0 = sg.length ? sg[0].start : f.s.length;
     const add = f.s.seq.slice(k0), addSegs = f.s.segments.filter(g => g.start >= k0).map(g => ({fn:g.fn, start:g.start - k0, end:g.end - k0}));
     for (let k = 0; k < k0 && k < f.s.length; k++){ const n = f.s.nodes[k]; if (n && Math.random() < 0.6) spawnNuc(n.x, n.y, f.s.seq[k]); }
     removeFrag(f);
     if (!add) return 0;
-    const loose = p.s.tail.length; if (loose) p.s.shedFrom(p.s.length - loose);
-    p.s.appendFolded(add, addSegs);
+    const loose = p.s.tail.length;
+    if (!loose) p.s.appendFolded(add, addSegs);
+    else {
+      const cut = p.s.length - loose, seq = p.s.seq, own = p.s.segments;
+      p.s.setSeq(seq.slice(0, cut) + add + seq.slice(cut), own.concat(addSegs.map(g => ({fn:g.fn, start:g.start + cut, end:g.end + cut}))));
+    }
     return add.length;
   }
   function stepFrag(f, dt){
