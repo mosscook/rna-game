@@ -1082,9 +1082,6 @@ function draw(t){
   /* the ground: cached chunks in view only, then the tide, currents, smokers, geysers, craters and rafts */
   MAP.drawBase(ctx, camX, camY, vw, vh, t);
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
-  drawGoo(camX, camY, vw, vh);
-  drawSpines();
-  drawBases();
   if (devBiomes) drawBiomes(ctx, vw, vh);
   LENS.drawBack(ctx, camX, camY, cw, ch, scale, t, dpr);
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);
@@ -1102,6 +1099,12 @@ function draw(t){
   stage.zoom = scale;
   stage.world.setAttribute('transform', `scale(${scale.toFixed(4)}) translate(${(-camX).toFixed(1)} ${(-camY).toFixed(1)})`);
   stage.render();
+  /* the strands themselves, on the map canvas, after stage.render has moved them this frame (drawn before it, they
+     showed last frame's bases against this frame's backbone: a jitter when turning). Over the letters, as the SVG was */
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr); ctx.globalAlpha = 1;
+  drawGoo(camX, camY, vw, vh);
+  drawSpines();
+  drawBases();
 
   /* top canvas: names, effects, pointers, minimap */
   tx.setTransform(dpr, 0, 0, dpr, 0, 0); tx.clearRect(0, 0, cw, ch);
