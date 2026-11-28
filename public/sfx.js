@@ -188,7 +188,7 @@ function render(name, variant){
 /* ---------- 2. the engine ---------- */
 const WARM_FIRST = ['pickup', 'drop', 'fold', 'junk', 'damage', 'cut', 'start'];   /* made first: the ones a round needs straight away */
 const VOICES = 6;                 /* sounds at once. More than this and a small speaker turns to mush anyway */
-const QUIET = 0.55;               /* the slider's starting point (its loudness goes with the square: this is about a fifth of full) */
+const QUIET = 0.55;               /* the slider's starting point (its loudness goes with the square: this is about a third of full) */
 const SLEEP_AFTER = 20;           /* seconds of silence before the audio device is let go (it wakes on the next sound) */
 const HEAR = 1500;                /* px: other strands' sounds further than this are not played at all */
 const NEAR = 420;                 /* px at which somebody else's sound is down to half */
