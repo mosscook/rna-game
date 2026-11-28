@@ -178,3 +178,47 @@ Open PRs at start: #1 (cheaper Repairer). No review comments from Moss.
 - Aggression ranks last on #2 (6.0). It makes the most cuts (1.5), but scores the least. IDEAS #5 (make cutting pay the cutter) and grabbing freshly cut pieces (run 4) are still untried.
 - Ties for first rose to 18% on #3. Check whether the winners cap out by holding every kind.
 - Cautious bots still never cut (0.1 cuts). Their Membrane/Detector taste is the other lever if caution falls behind again.
+
+## 2026-11-28 — run 6 (scheduled)
+
+**Baseline (main @ 6749b8f, world 0.7, seeds 1000–1079).** Main changed gameplay a lot since run 5: map generator v2 (#4), the Repairer cut to a 7-letter recipe (core ACU, as cheap as a Joiner), and rounds now last 10 minutes in the game. `evolve/run.sh` still plays 180 s rounds, so the loop no longer tests the round length players get. That's a test setting, so it's Moss's call.
+
+| | world 0.7, 80 rounds |
+|---|---|
+| Balance index | 76.7 (traits 0.33, homes 0.17, segments 0.24, one-use 0.39) |
+| Winner / median score | 20.0 / 11.3 |
+| Core shares (Joiner, Cleaver, Membrane, Detector) | 61, 46, 51, 48% |
+| Repairer / Self-cutter used by | 18% / 0.1% |
+| Ties for first | 18% |
+
+What stood out:
+
+- **The cheap Repairer on main did what PR #1 set out to do, and more.** Repairer use went from 1.8% to 18% (one-use part 0.92 → 0.39). PR #1's recipe (GACAGAC) now conflicts with main's ACU. #2 and #3 are stacked on #1, so none of the chain merges cleanly any more.
+- **The Self-cutter is dead (0.1%).** A 7-letter Repairer mends what the Self-cutter would throw away, and bots never consider a Self-cutter while they hold a Repairer. Letters are never scarce, so recycling is worth nothing. It needs a new job, which is a design decision for Moss rather than a number to tune.
+- Caution is still last: rank 6.0, 6% wins. Aggression is 5.9. Patience leads at 5.1.
+- Ice-home bots average 9.4 with 5% wins, against 10.0–10.1 for the other homes. Ice is chosen by caution and patience, so this partly mirrors caution.
+
+Open PRs at start: #1, #2 and #3 (the chain), plus #5 (sound, not an evolve PR). No review comments from Moss.
+
+**Ideas tried**
+
+1. **The chain's changes on today's main** (#1's bot valuation, #2's honest Joiner worth and the Self-cutter that sheds damage, #3's caution changes; the Repairer recipe as on main). Result: **no clear change**, a near miss. Not opened. Branch `evolve/2026-11-28-chain-on-new-main` was pushed.
+   - +6.0 (−0.8 to 12.0).
+   - One-use 0.39 → 0.17 (Repairer 18 → 23%, Self-cutter 0.1 → 2%). Traits 0.33 → 0.27, homes 0.17 → 0.13. Joiner 61 → 56%, but Detector fell 48 → 44%, so the segment part barely moved (0.24 → 0.23).
+   - Winner / median 19.3 / 10.7 (−3.5% / −5%). Ties 18% → 11%. Caution is still last (6.0), and its score fell 8.9 → 8.2.
+2. **Bots grab freshly cut pieces** (`bots.js`, a new `grab` mode: swim the tail across a cut piece that carries something worth taking while it can still be taken). The aim was to make cutting pay off for the cutter (IDEAS #5).
+   - On main alone: **no clear change**, −2.3 (−6.9 to 3.7). Not opened, not pushed. Traits 0.33 → 0.37, and nothing else moved.
+   - Stacked on idea 1: +5.4 (0.5 to 11.1) against main, which **clears the rule**, and −0.5 (−7.0 to 6.1) against idea 1 alone. **Not opened anyway.** The whole gain is idea 1's, and the grab part makes traits worse (0.27 → 0.39 against idea 1; caution rank 6.2 with 2% wins). An 80-round screen showed most pieces that bots grab go back to the victim, not the cutter, so grabbing blunts cutting instead of rewarding it.
+
+**New ideas for later runs**
+
+- **Decide what to do with PRs #1–#3.** #1's recipe is superseded by main. Idea 1 is the chain rebased onto main; it lands at +6.0, just short of the rule. A later run could stack one more small change on `evolve/2026-11-28-chain-on-new-main` that lifts Detector (now the lowest core share there, 44%) or caution.
+- **The Self-cutter needs a job the Repairer doesn't do.** Some possibilities, all design changes:
+  - It cuts out a duplicate copy (worth 1) to make room.
+  - The structure it cuts out comes back as letters on the tail.
+  - It works instantly where the Repairer's helpers are slow.
+  - Or it gets a different trigger altogether.
+  Until then the one-use part rests on the Repairer alone, and a Repairer at about 30% would max that part out, which games the metric more than it balances anything.
+- Grabbing cut pieces only helps cutters if the victim can't easily take its piece back. Two options: the victim's own tail can't retake it for the first second, or the piece drifts toward the cutter. That's a rule change in `sim.js`, not a bot change.
+- Ice home: ice-home bots wander "home" to slow brine (speed 0.5) when they need any letter. Check how much of their time goes there before blaming caution alone.
+- Every 80-round run took about 9 minutes alone and about 14 minutes with two side by side.
