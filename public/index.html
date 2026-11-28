@@ -368,8 +368,10 @@ const zoneAt = (x, y) => MAP.zoneAt(x, y);
 /* the name of each place, shown at the top left (biomes.js) */
 const ZONE_TEXT = Object.fromEntries(Object.entries(window.SoupBiomes.ZONES).map(([k, z]) => [k, z.label]));
 const stage = RS.createStage($('sv'));
+stage.canvasGoo = true;   /* the goo (fill and outline) is drawn on the map canvas (drawGoo), not in SVG */
 /* the microscope look: ?lens=vignette,bokeh,... picks effects (lens.js); ?lens=off for none */
-const LENS = window.SoupLens.create({pond:$('pond'), under:$('top'), MAP, low:() => RS.S.goo === 'off'});
+let lowOn = false;   /* low detail (see setLowDetail) */
+const LENS = window.SoupLens.create({pond:$('pond'), under:$('top'), MAP, low:() => lowOn});
 { const q = new URLSearchParams(location.search).get('lens'); if (q != null) LENS.set(q === 'off' ? [] : q.split(',')); }
 let me = null, fx = [], paused = false, clockT = 0;
 let uiDirty = true, pointer = null, showThoughts = true;
@@ -480,7 +482,7 @@ const HEALTH = /^https?:$/.test(location.protocol);
 let errorsSent = 0, slowSent = false, playSecs = 0, frameN = 0, frameT = 0, worstFps = 999;
 const sentErrors = new Set();
 const sysInfo = () => ({v:VERSION || 'dev', mode:net ? (watchOnly ? 'watch' : 'room') : 'solo', screen:`${innerWidth}x${innerHeight}`, dpr:window.devicePixelRatio || 1,
-  cros:/CrOS/.test(navigator.userAgent), low:RS.S.goo === 'off', px:Math.round(cw * dpr) * Math.round(ch * dpr), secs:Math.round(playSecs)});
+  cros:/CrOS/.test(navigator.userAgent), low:lowOn, px:Math.round(cw * dpr) * Math.round(ch * dpr), secs:Math.round(playSecs)});
 function sendReport(r){
   if (!HEALTH) return;
   const body = JSON.stringify(Object.assign(sysInfo(), r));
@@ -949,6 +951,93 @@ function label(c, text, x, y, col, size){
   }
   c.drawImage(sp.c, x - sp.w / 2, y - sp.base, sp.w, sp.h);
 }
+/* ---------- the strands' goo, on the map canvas ----------
+   Fill: a wide translucent stroke along each covered run of the strand (with a Membrane's reach only, where a Membrane
+   reaches; drawn once more where two or three reach, so it is denser), straight onto the map canvas. Outline: every
+   visible strand's path stroked wide in its colour on one shared layer, then a slightly narrower stroke erased, leaving
+   the rim; the layer is pasted on top. Polylines through the nodes: cheaper than smooth curves, and the slight softness
+   hides the corners. Before this the goo was SVG, with a mask per strand for the outline */
+const olCan = document.createElement('canvas'), olCtx = olCan.getContext('2d');
+let OL_RES = 0.6;   /* the outline layer's resolution (a little soft, which reads well, and cheaper) */
+let defaultGoo = null;
+/* a polyline through nodes lo..hi (from the head when lo is 0), added to path q */
+function gooRun(q, s, lo, hi){
+  const n = s.nodes, h = s.head;
+  if (lo === 0){ q.moveTo(h.x, h.y); } else q.moveTo(n[lo].x, n[lo].y);
+  for (let i = lo; i <= hi; i++) q.lineTo(n[i].x, n[i].y);
+  if (hi <= lo) q.lineTo((lo === 0 ? h.x : n[lo].x) + 0.1, lo === 0 ? h.y : n[lo].y);
+}
+/* runs of letters where test(i) holds, as one path */
+function gooRuns(s, test){
+  const q = new Path2D(), n = s.nodes.length; let any = false;
+  for (let i = 0; i < n; i++){ if (!test(i)) continue; let j = i; while (j + 1 < n && test(j + 1)) j++; gooRun(q, s, i, j); any = true; i = j; }
+  return any ? q : null;
+}
+function outlinePath(s){ const o = s.outline; return o.all ? wholePath(s) : gooRuns(s, i => o.gcov[i]); }
+function wholePath(s){ const q = new Path2D(); if (s.nodes.length) gooRun(q, s, 0, s.nodes.length - 1); else { q.moveTo(s.head.x, s.head.y); q.lineTo(s.head.x + 0.1, s.head.y); } return q; }
+function drawGoo(camX, camY, vw, vh){
+  const list = [];
+  for (const p of L.players) if (p.alive && p.s.visible) list.push(p.s);
+  for (const f of L.frags) if (f.s.visible) list.push(f.s);
+  if (!list.length) return;
+  if (!defaultGoo) defaultGoo = getComputedStyle(document.documentElement).getPropertyValue('--goo').trim() || RS.S.cGoo || '#fff';
+  const whole = new Map(), pathOf = s => { let q = whole.get(s); if (!q){ q = wholePath(s); whole.set(s, q); } return q; };
+  /* the fill, straight onto the map canvas */
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const s of list){
+    const o = s.outline; if (!o.fill) continue;
+    ctx.strokeStyle = o.col || defaultGoo; ctx.lineWidth = o.inner; ctx.globalAlpha = Math.max(0, Math.min(1, o.op * o.alpha));
+    if (!o.mem){ ctx.stroke(pathOf(s)); continue; }
+    for (const q of [gooRuns(s, i => o.cov[i]), gooRuns(s, i => o.cnt[i] >= 2), gooRuns(s, i => o.cnt[i] >= 3)]) if (q) ctx.stroke(q);
+  }
+  ctx.restore();
+  /* the outline, on its own layer */
+  const out = list.filter(s => s.outline.on); if (!out.length) return;
+  const r = isLow() ? 0.5 : OL_RES, w = Math.max(1, Math.round(cw * dpr * r)), h = Math.max(1, Math.round(ch * dpr * r));
+  if (olCan.width !== w || olCan.height !== h){ olCan.width = w; olCan.height = h; }
+  const k = w / vw, g = olCtx;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+  g.setTransform(k, 0, 0, k, -camX * k, -camY * k); g.lineCap = 'round'; g.lineJoin = 'round';
+  const op = new Map(out.map(s => [s, s.outline.all ? pathOf(s) : outlinePath(s)]));
+  for (const s of out){ const o = s.outline, q = op.get(s); if (!q) continue; g.globalAlpha = Math.max(0, Math.min(1, o.alpha)); g.strokeStyle = o.col || defaultGoo; g.lineWidth = o.w; g.stroke(q); }
+  g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1;
+  for (const s of out){ const q = op.get(s); if (q){ g.lineWidth = s.outline.inner; g.stroke(q); } }
+  g.globalCompositeOperation = 'source-over';
+  ctx.drawImage(olCan, camX, camY, vw, vh);
+}
+/* ---------- the strands' backbones, on the map canvas (over the goo, under the SVG bases) ----------
+   The same smooth curve the SVG backbone drew (a quadratic through each node to the next midpoint), in each strand's
+   spine colour; damaged stretches get dashed gaps in the water colour, the nicks */
+let defaultSpine = null, voidCol = null;
+function smoothInto(q, pts, lo, hi){
+  q.moveTo(pts(lo).x, pts(lo).y);
+  for (let i = lo + 1; i < hi; i++){ const a = pts(i), b = pts(i + 1); q.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2); }
+  q.lineTo(pts(hi).x, pts(hi).y);
+}
+function drawSpines(){
+  if (!defaultSpine){ const cs = getComputedStyle(document.documentElement); defaultSpine = cs.getPropertyValue('--spine').trim() || RS.S.cSpine || '#fff'; voidCol = cs.getPropertyValue('--void').trim() || RS.S.cBg || '#04050a'; }
+  const list = [];
+  for (const p of L.players) if (p.alive && p.s.visible) list.push(p.s);
+  for (const f of L.frags) if (f.s.visible) list.push(f.s);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const s of list){
+    const o = s.outline, N = s.nodes; if (!o.bb || !N.length) continue;
+    const pts = i => i === 0 ? s.head : N[i - 1], q = new Path2D(); smoothInto(q, pts, 0, N.length);
+    ctx.globalAlpha = Math.max(0, Math.min(1, o.alpha)); ctx.strokeStyle = o.spine || defaultSpine;
+    if (o.ribbon){ ctx.globalAlpha *= 0.3; ctx.lineWidth = o.lw / 0.6 * 4; ctx.stroke(q); ctx.globalAlpha = Math.max(0, Math.min(1, o.alpha)); }
+    ctx.lineWidth = o.lw; ctx.stroke(q);
+    /* nicks over damaged letters */
+    const dm = s.damaged; let nick = null;
+    for (let i = 0; i < N.length; i++){
+      if (!dm[i]) continue; let j = i; while (j + 1 < N.length && dm[j + 1]) j++;
+      const lo = Math.max(0, i - 1), hi = Math.min(N.length - 1, j + 1);
+      if (hi > lo){ nick = nick || new Path2D(); smoothInto(nick, k => N[k], lo, hi); }
+      i = j;
+    }
+    if (nick){ ctx.save(); ctx.lineCap = 'butt'; ctx.strokeStyle = voidCol; ctx.lineWidth = o.nickW; ctx.setLineDash(o.dash); ctx.stroke(nick); ctx.restore(); }
+  }
+  ctx.restore();
+}
 function draw(t){
   scale = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
@@ -965,6 +1054,8 @@ function draw(t){
   /* the ground: cached chunks in view only, then the tide, currents, smokers, geysers, craters and rafts */
   MAP.drawBase(ctx, camX, camY, vw, vh, t);
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
+  drawGoo(camX, camY, vw, vh);
+  drawSpines();
   if (devBiomes) drawBiomes(ctx, vw, vh);
   LENS.drawBack(ctx, camX, camY, cw, ch, scale, t, dpr);
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);
@@ -1231,10 +1322,11 @@ function drawStick(){
 }
 function togglePause(){ if (net || sim.state !== 'play') return; paused = !paused; $('bPause').setAttribute('aria-pressed', paused); if (paused) say('Paused.'); }
 $('bPause').addEventListener('click', togglePause);
-/* low detail: no goo, a lighter lens, and flat ground. The Lo button sets it (remembered either way);
+/* low detail: the goo's outline only (no fill), a lighter lens, and flat ground. The Lo button sets it (remembered either way);
    on a device that stays under about 22 frames a second for 5 seconds of play, it switches on by itself, once */
-const isLow = () => RS.S.goo === 'off';
-function setLowDetail(low){ RS.S.goo = low ? 'off' : 'memFill'; RS.restyle('goo'); LENS.refresh(); MAP.setLow(low); $('bLow').setAttribute('aria-pressed', low); }
+const isLow = () => lowOn;
+/* low detail keeps the goo's outline (cheap now: drawn on the canvas, at half resolution) but drops its fill */
+function setLowDetail(low){ lowOn = !!low; RS.S.goo = low ? 'outline' : 'memFill'; RS.restyle('goo'); LENS.refresh(); MAP.setLow(low); $('bLow').setAttribute('aria-pressed', low); }
 $('bLow').addEventListener('click', () => {
   const low = !isLow(); setLowDetail(low);
   try { localStorage.setItem('soup2.low', low ? '1' : '0'); } catch(e){}
