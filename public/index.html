@@ -1038,6 +1038,34 @@ function drawSpines(){
   }
   ctx.restore();
 }
+/* ---------- the strands' bases, on the map canvas (the 'dot' glyph: a stem from the backbone and a dot) ----------
+   Batched: one path of stems and one of dots per letter colour and opacity step, so a crowd of 600 bases is a few
+   dozen strokes and fills. Damaged bases get a dashed stem and an empty ring, as in SVG */
+let baseCols = null;
+function drawBases(){
+  if (!baseCols){ const S = RS.S; baseCols = {A:S.cA, U:S.cU, G:S.cG, C:S.cC}; }
+  const buckets = new Map();
+  const bucket = (b, a, dm) => { const k = b + (a * 4 | 0) + (dm ? 'd' : ''); let q = buckets.get(k); if (!q){ q = {col:baseCols[b], a:Math.max(0.05, Math.round(a * 4) / 4), dm, stems:new Path2D(), dots:new Path2D()}; buckets.set(k, q); } return q; };
+  let stemW = 0.3;
+  const add = s => {
+    const o = s.outline; if (!o.bases || !o.gn) return;
+    const g = o.g, L2 = s.letters, dm = s.damaged, al = Math.max(0, Math.min(1, o.alpha)); stemW = o.stemW;
+    for (let i = 0; i < o.gn; i++){
+      const k = i * 6, x = g[k], y = g[k + 1], cx = g[k + 2], cy = g[k + 3], r = g[k + 4], q = bucket(L2[i], g[k + 5] * al, dm[i]);
+      if (q.dm){ const dx = cx - x, dy = cy - y, l = Math.hypot(dx, dy) || 1, e = (l - r) / l; q.stems.moveTo(x, y); q.stems.lineTo(x + dx * e, y + dy * e); q.dots.moveTo(cx + r, cy); q.dots.arc(cx, cy, r, 0, TAU); }
+      else { q.stems.moveTo(x, y); q.stems.lineTo(cx, cy); q.dots.moveTo(cx + r, cy); q.dots.arc(cx, cy, r, 0, TAU); }
+    }
+  };
+  for (const p of L.players) if (p.alive && p.s.visible) add(p.s);
+  for (const f of L.frags) if (f.s.visible) add(f.s);
+  ctx.save(); ctx.lineCap = 'butt';
+  for (const q of buckets.values()){
+    ctx.globalAlpha = q.a; ctx.strokeStyle = q.col; ctx.fillStyle = q.col; ctx.lineWidth = stemW;
+    if (q.dm){ ctx.setLineDash([1.5, 2]); ctx.stroke(q.stems); ctx.setLineDash([]); ctx.lineWidth = Math.max(0.8, stemW * 1.2 / 1.3); ctx.stroke(q.dots); }
+    else { ctx.stroke(q.stems); ctx.fill(q.dots); }
+  }
+  ctx.restore();
+}
 function draw(t){
   scale = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
@@ -1056,6 +1084,7 @@ function draw(t){
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
   drawGoo(camX, camY, vw, vh);
   drawSpines();
+  drawBases();
   if (devBiomes) drawBiomes(ctx, vw, vh);
   LENS.drawBack(ctx, camX, camY, cw, ch, scale, t, dpr);
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);

@@ -516,7 +516,10 @@ function makeStrand(stage, opts){
      strand's opacity, d the SVG path (kept for reference) */
   /* and the backbone (also on the page's canvas with stage.canvasGoo): bb on or off, lw its width, ribbon a wide faint
      band under it, spine its colour (null: the page's --spine), nickW and dash for the gaps over damaged letters */
-  const outline = {on:false, d:'', w:0, inner:0, col:null, alpha:1, fill:false, op:0.2, mem:false, cov:[], cnt:[], bb:true, lw:0.5, ribbon:false, spine:null, nickW:2, dash:[5, 12]};
+  const outline = {on:false, d:'', w:0, inner:0, col:null, alpha:1, fill:false, op:0.2, mem:false, cov:[], cnt:[], bb:true, lw:0.5, ribbon:false, spine:null, nickW:2, dash:[5, 12],
+    /* and the bases, when the glyph is 'dot' (stage.canvasGoo): for each base i, g[i*6..] = its backbone point x, y, the
+       dot's centre x, y, the dot's radius and its depth opacity; gn how many; stemW the stem's width */
+    bases:false, g:new Float32Array(0), gn:0, stemW:0.3};
   if (opts.tint) tint(opts.tint.spine, opts.tint.goo);
 
   let seq = null, N = [], fold = {mods:[], partner:[], loopOf:[], role:[]}, pairs = new Map(), sticky = new Map();
@@ -1271,6 +1274,7 @@ function makeStrand(stage, opts){
     $('bb').style.display = S.backbone === 'none' || stage.canvasGoo ? 'none' : '';
     $('bbRibbon').style.display = S.backbone === 'ribbon' && !stage.canvasGoo ? '' : 'none';
     $('bbNick').style.display = stage.canvasGoo ? 'none' : '';
+    outline.bases = !!stage.canvasGoo && S.glyph === 'dot'; $('glyphs').style.display = outline.bases ? 'none' : ''; outline.stemW = 1.3 * LW;
     outline.bb = S.backbone !== 'none'; outline.lw = S.backbone === 'ribbon' ? S.lineW * 0.6 : S.lineW; outline.ribbon = S.backbone === 'ribbon';
     outline.nickW = Math.max(S.lineW, S.backbone === 'ribbon' ? S.lineW * 4 : S.lineW) + 1.6; outline.dash = [LB * 0.35, LB * 0.9];
     $('bbRibbon').setAttribute('stroke-width', S.lineW * 4);
@@ -1369,11 +1373,12 @@ function makeStrand(stage, opts){
     const fs = f1(Math.max(12, 12 / (stage.zoom || 1)));
     if ($('labels').getAttribute('font-size') !== fs) $('labels').setAttribute('font-size', fs);
     const core = $('core'); core.setAttribute('cx', f1(head.x)); core.setAttribute('cy', f1(head.y));
-    if (!n){ ['bb','bbRibbon','rungs','bands','decoFill','decoLine','hull','bbNick'].forEach(id => $(id).setAttribute('d', ''));
+    if (!n){ outline.gn = 0; ['bb','bbRibbon','rungs','bands','decoFill','decoLine','hull','bbNick'].forEach(id => $(id).setAttribute('d', ''));
       const hd = `M${f1(head.x)} ${f1(head.y)}h0.1`; outline.d = hd; if (!stage.canvasGoo){ $('gooOut').setAttribute('d', hd); $('gooIn').setAttribute('d', hd); } $('gooBody').setAttribute('d', ''); $('gooBody2').setAttribute('d', ''); $('gooBody3').setAttribute('d', ''); renderHelpers(); return; }
     let rung = '';
     const info = new Array(n), spk = new Array(n).fill(null);
     if (S.cleaverSpikes) for (const m of fold.mods) if (isCleaver(m)) for (let i = m.start; i <= m.end; i++) spk[i] = m;
+    if (outline.bases){ if (outline.g.length < n * 6) outline.g = new Float32Array(n * 6 + 60); outline.gn = n; }
     for (let i = 0; i < n; i++){
       const p = N[i], g = glyphAngle(i, spk);
       if (dmg[i]) g.a += Math.sin(clock * 11 + i * 1.7) * 0.35;
@@ -1381,6 +1386,12 @@ function makeStrand(stage, opts){
       info[i] = g;
       const ca = Math.cos(p.ang), sa = Math.sin(p.ang), G = GEO[seq[i]];
       const zn = S.twist && S.motion === 'trail' ? clamp((p.z || 0) / (3 * LB), -1, 1) * S.depthShade : 0, sc = 1 + 0.25 * zn;
+      if (outline.bases){
+        /* the page draws the dot on its canvas: no SVG writes for this base */
+        const o = i * 6, gg = outline.g; gg[o] = p.x; gg[o + 1] = p.y; gg[o + 2] = p.x + ca * G.rc * sc; gg[o + 3] = p.y + sa * G.rc * sc;
+        gg[o + 4] = R * (PURINE[seq[i]] ? 1.05 : 0.7) * sc; gg[o + 5] = 1 - 0.6 * (1 - zn) / 2 * S.depthShade;
+        continue;
+      }
       useEls[i].setAttribute('transform', `translate(${f1(p.x)} ${f1(p.y)}) rotate(${f1(p.ang * 180 / Math.PI)}) scale(${sc.toFixed(3)} ${(g.flip ? -sc : sc).toFixed(3)})`);
       const op = (1 - 0.6 * (1 - zn) / 2 * S.depthShade).toFixed(2);
       const te = letterEls[i];
@@ -1550,7 +1561,7 @@ function makeStrand(stage, opts){
     },
     tint,
     setOpacity(o){ for (const g of groups()) g.setAttribute('opacity', o); outline.alpha = +o; },
-    get outline(){ return outline; }, get damaged(){ return dmg; },
+    get outline(){ return outline; }, get damaged(){ return dmg; }, get letters(){ return seq; },
     move(dx, dy){ head.x += dx; head.y += dy; },
     /* put the head somewhere without dragging the body (walls push it back); the body follows its path as usual */
     setHead(x, y, h){ head.x = x; head.y = y; if (h != null) heading = h; const t0 = trail[0]; if (t0){ t0.x = x; t0.y = y; } },
