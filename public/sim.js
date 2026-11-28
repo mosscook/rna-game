@@ -32,7 +32,7 @@ function create(opts){
   const MAP = opts.MAP, BOTS = opts.BOTS, stage = opts.stage, MK = MAP.K;
   let W = MAP.W, H = MAP.H;   /* a generated world can be smaller: refreshed on every reset */
   const hooks = Object.assign({say(){}, fx(){}, dirty(){}, end(){}, tint(){ return null; }}, opts.hooks || {});
-  const ROUND = opts.round || 300, NUC_TARGET = opts.nucTarget || 280, LOBBY_NUCS = 120, MAXLOOSE = 16;
+  const ROUND = opts.round || 600, NUC_TARGET = opts.nucTarget || 280, LOBBY_NUCS = 120, MAXLOOSE = 16;
   /* free letters break down in water (hydrolysis): each lasts LIFE seconds, faster where they crowd together
      (so piles thin out on their own) and slower in cold brine. The last NUC_FADE seconds they fade out */
   const LIFE = [80, 150], CROWD_CELL = 100, CROWD_FREE = 12, CROWD_RATE = 0.2, COLD_RATE = 0.4, NUC_FADE = 2.5;

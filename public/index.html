@@ -629,7 +629,7 @@ const HOW = `<details><summary>How to play, in 20 seconds</summary><ol class="st
     <li>Point, drag or use the arrow keys to swim. Your head collects the letters it touches.</li>
     <li>Open Recipes and pick one. Collect its letters in order, then Fold.</li>
     <li>Wrong letter? Drop it before you fold.</li>
-    <li>Each new kind of segment scores 3. The most complex strand after five minutes wins.</li>
+    <li>Each new kind of segment scores 3. The most complex strand after ten minutes wins.</li>
     <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers.</li></ol></details>`;
 function modeButtons(play, watchText, learnText){
   return `<div class="modes">
@@ -649,8 +649,8 @@ function showStart(){
     $('mWatch').addEventListener('click', watchRoom);
     $('mLearn').addEventListener('click', () => { location.href = '/?learn=' + ROOM; });
   } else {
-    $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in five minutes.</p>
-      ${modeButtons('A five-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
+    $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in ten minutes.</p>
+      ${modeButtons('A ten-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
       <form class="room" id="roomForm"><label for="roomName">Play together:</label><span class="host">${location.host}/</span><input id="roomName" placeholder="period3" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Room name"><button class="btn" type="submit">Join room</button></form>
       ${HOW}
       <p class="fine">The RNA world is a leading hypothesis, not settled fact. Base pairing, ribozymes and magnesium are real; swimming and the exact shapes are invented for the game.</p>`;
@@ -823,7 +823,7 @@ function finishLesson(){
   const room = LEARN_ROOM;
   $('sheet').innerHTML = `<h2>You're ready</h2>
     <ol class="steps">
-      <li>Your score is your strand's complexity: each new kind of segment scores 3, a repeat 1. The most complex strand after five minutes wins.</li>
+      <li>Your score is your strand's complexity: each new kind of segment scores 3, a repeat 1. The most complex strand after ten minutes wins.</li>
       <li>Seven kinds to build. Recipes says what each one does: a Membrane shields the segments beside it, a Joiner takes in drifting fragments, a Repairer mends damage.</li>
       <li>Others can cut you too. Bots each have a personality; press T to see what they are thinking.</li>
       <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers. Explore.</li>
