@@ -106,6 +106,11 @@ input,textarea,[contenteditable],.dev pre{-webkit-user-select:text;user-select:t
 .btn.go.pulse{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--stain) 35%,transparent)}}
 .btn[aria-pressed="true"]{background:var(--stain-soft);border-color:var(--stain)}
+/* sound: a note, struck through while it is off; the volume slider only shows while it is on */
+.btn.snd{font-size:17px;line-height:1}
+.btn.snd[aria-pressed="false"]{color:var(--muted);background:linear-gradient(to top right,transparent 46%,currentColor 47%,currentColor 53%,transparent 54%) center/18px 18px no-repeat,var(--surface)}
+.acts .vol{width:72px;height:36px;margin:0;accent-color:var(--stain);cursor:pointer}
+.acts .vol[hidden]{display:none}
 kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius:4px;padding:2px 4px;margin-left:6px;opacity:.7}
 
 .toast{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:min(88%,520px);padding:7px 12px;border-radius:8px;
@@ -230,6 +235,8 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
 .dev .tk button{all:unset;cursor:pointer;color:var(--muted);text-align:center;font-size:12px}
 .dev .tk button:hover{color:var(--ink)}
 .dev .tk:not(.changed) button{visibility:hidden}
+.dev .sx{display:grid;grid-template-columns:24px 1fr;gap:6px;align-items:end}
+.dev .sx > .btn{width:24px;padding:0;font-size:9px}
 .dev .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:4px 0}
 .dev .swatches button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px;border:1px solid transparent;border-radius:6px;font-size:9.5px;color:var(--muted)}
 .dev .swatches button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
@@ -282,6 +289,7 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
   .hud{gap:8px;padding:4px 10px;max-width:calc(100% - 130px)}
   #zone{display:none}
   kbd{display:none}
+  .acts .vol{display:none}
   .sl,.chip{width:16px;height:20px;font-size:11px;line-height:18px}
 }
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} }
@@ -314,6 +322,8 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
     <button class="btn sm" type="button" id="bLow" aria-pressed="false" aria-label="Low detail" title="Low detail">Lo</button>
     <button class="btn sm" type="button" id="bLook" aria-pressed="false" aria-label="Outline map" title="Outline map: black ground with coloured edges, so strands stand out (O)" hidden>&#9711;</button>
     <button class="btn sm" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
+    <button class="btn sm snd" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button>
+    <input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden>
   </div>
 
   <div class="lobbybar" id="lobbyBar" role="status" hidden><span id="lobbyText"></span><label class="auto" id="autoWrap" title="After each round, the lobby counts down 10 seconds and starts the next one"><input type="checkbox" id="autoBox"> Auto-start next rounds</label><label class="auto" id="mapWrap" title="Play the old painted map instead of the generated world, as a fallback (for example if a Chromebook runs slowly)"><input type="checkbox" id="mapBox"> Classic map</label><button class="btn go" type="button" id="bStart">Start game</button></div>
@@ -339,6 +349,7 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="lens.js"></script>
+<script src="sfx.js"></script>
 <script>
 (() => {
 'use strict';
@@ -373,13 +384,15 @@ stage.canvasGoo = true;   /* the goo (fill and outline) is drawn on the map canv
 let lowOn = false;   /* low detail (see setLowDetail) */
 const LENS = window.SoupLens.create({pond:$('pond'), under:$('top'), MAP, low:() => lowOn});
 { const q = new URLSearchParams(location.search).get('lens'); if (q != null) LENS.set(q === 'off' ? [] : q.split(',')); }
+/* sound effects (sfx.js): off until the ♪ button turns them on. It only listens to the game, through the hooks below */
+const SFX = window.SoupSfx.create({MAP, SEG:window.SoupSegments});
 let me = null, fx = [], paused = false, clockT = 0;
 let uiDirty = true, pointer = null, showThoughts = true;
 const T = {};
 const sim = window.SoupSim.create({MAP, BOTS, stage, minStrands:10, hooks:{
   say:(p, text) => { if (p === me) say(text); },
-  fx:e => fx.push(Object.assign({t:0}, e)),
-  dirty:p => { if (p === me) uiDirty = true; },
+  fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
+  dirty:p => { if (p === me){ uiDirty = true; SFX.changed(); } },
   end:rows => showEnd(rows),
   tint:col => col === 'stain' ? null : {spine:T[col], goo:T[col]}}});
 /* multiplayer: a page at rna.game/<room> joins that room on the server; the home page is single-player against bots */
@@ -408,8 +421,8 @@ document.addEventListener('visibilitychange', checkVersion);
 const net = ROOM && window.SoupNet ? window.SoupNet.create({RS, MAP, stage, version:() => VERSION, hooks:{
   outdated:() => offerRefresh(),
   say:text => say(text),
-  dirty:() => { uiDirty = true; },
-  fx:e => fx.push(Object.assign({t:0}, e)),
+  dirty:() => { uiDirty = true; SFX.changed(); },
+  fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
   end:rows => showEnd(rows),
   welcome:() => { me = net.me; uiDirty = true; camT = null; $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; },
   status:text => { const el = $('netStatus'); if (el) el.textContent = text; else if (text) say(text); },
@@ -523,6 +536,7 @@ function devSetup(){
     + sec('segs', 'Segments', tunePanel(), false)
     + sec('terrain', 'Terrain', terrainPanel(), false)
     + sec('lens', 'Microscope effects', `<div class="row">${LENS.ALL.map(k => `<button class="btn" type="button" data-lens="${k}" aria-pressed="${LENS.has(k)}">${k}</button>`).join('')}</div>`, false)
+    + sec('sound', 'Sound', soundPanel(), false)
     + (solo ? sec('test', 'Test tools', `<h3>Add to your strand</h3><div class="row">${seg}</div>`
       + `<h3>Make it happen here</h3><div class="row"><button class="btn" type="button" data-do="frag">Fragment</button><button class="btn" type="button" data-do="meteor">Meteorite</button>`
       + `<button class="btn" type="button" data-do="uv">UV flash</button><button class="btn" type="button" data-do="damage">Damage me</button></div>`
@@ -532,7 +546,7 @@ function devSetup(){
       + `<div class="legend" id="devLegend" hidden>${BIO.CELLS.map((c, i) => `<span style="--c:${devCol(i)}">${c.key.toLowerCase()}</span>`).join('')}</div>`
       + `<h3>Lucky mistakes (answer key)</h3><pre>${lucky}</pre>`, false);
   $('dev').addEventListener('toggle', e => { const d = e.target.closest('[data-sec]'); if (!d) return; devOpen[d.dataset.sec] = d.open; try { localStorage.setItem('soup2.devOpen', JSON.stringify(devOpen)); } catch(err){} }, true);
-  wireLookPanel(); wireTunePanel(); wireTerrainPanel(); wireAllSettings();
+  wireLookPanel(); wireTunePanel(); wireTerrainPanel(); wireSoundPanel(); wireAllSettings();
   $('dev').hidden = false;
   $('dBio').addEventListener('click', toggleBiomes);
   $('dev').addEventListener('click', e => {
@@ -582,6 +596,7 @@ function renderDev(){
     + `${alive}/${L.players.length} strands · ${L.nucs.length} letters · ${L.frags.length} fragments\n`
     + `seed ${world.seed} · tide ${Math.round(MAP.tide * 100)}% · ${MAP.chunkCount} chunks cached · ${Math.round(cw * dpr)}×${Math.round(ch * dpr)} px\n`;
   if (net) s += `round trip <b>${Math.round(net.rtt * 1000)}</b> ms\n`;
+  { const a = SFX.stats; s += `sound ${SFX.on ? 'on' : 'off'} · ${a.state} · ${a.voices}/${SFX.VOICES} voices · ${a.played} played, ${a.merged} merged, ${a.dropped} dropped\n`; }
   if (fp) s += `${fp === me ? 'you' : fp.name} at ${Math.round(fp.s.head.x)}, ${Math.round(fp.s.head.y)} · ${fp.s.length} letters\n`;
   if (pointer){
     const x = camX + pointer.x / scale, y = camY + pointer.y / scale, c = MAP.cellAt(x, y);
@@ -1354,6 +1369,73 @@ function drawStick(){
 }
 function togglePause(){ if (net || sim.state !== 'play') return; paused = !paused; $('bPause').setAttribute('aria-pressed', paused); if (paused) say('Paused.'); }
 $('bPause').addEventListener('click', togglePause);
+/* sound: off until someone presses ♪ (or M), and then quiet. The choice and the volume are remembered on that device */
+function syncSound(){
+  const b = $('bSnd'), on = SFX.on;
+  b.hidden = !SFX.supported; b.setAttribute('aria-pressed', on); b.title = `Sound: ${on ? 'on' : 'off'} (M)`;
+  $('sVol').hidden = !on || !SFX.supported; $('sVol').value = SFX.volume;
+  syncSoundPanel();
+}
+function setSound(on){
+  if (!SFX.supported) return;
+  SFX.setOn(on);
+  if (on) SFX.audition('pickup', {base:'A'});   /* so you hear that it is on, and how loud */
+  syncSound(); say(on ? 'Sound on. The slider sets how loud; M or ♪ turns it off.' : 'Sound off.');
+}
+$('bSnd').addEventListener('click', () => setSound(!SFX.on));
+$('sVol').addEventListener('input', e => { SFX.setVolume(e.target.value); syncSoundPanel(); });
+/* let go of the slider afterwards, or the arrow keys would move it instead of steering */
+$('sVol').addEventListener('change', () => { SFX.audition('pickup', {base:'U'}); $('sVol').blur(); });
+/* ---------- dev panel: Sound. Hear every sound, set how loud each is, copy the result out. The values are the gains in
+   sfx.js SOUNDS; changes are remembered on this device (soup2.sfxTune) and ride in Copy all settings ---------- */
+function soundPanel(){
+  const ch = SFX.tuneChanged().gains;
+  const row = n => { const d = SFX.SOUNDS[n];
+    return `<div class="sx"><button class="btn" type="button" data-sxplay="${n}" aria-label="Play: ${d.label}" title="Play">&#9654;</button>`
+      + `<label class="lk tk${n in ch ? ' changed' : ''}" title="${n}. Shipped value: ${SFX.DEFAULT_GAIN[n].toFixed(2)}"><span>${d.label}</span>`
+      + `<input type="range" data-sxg="${n}" min="0" max="1" step="0.01" value="${d.gain}"><output data-sxo="${n}">${d.gain.toFixed(2)}</output>`
+      + `<button type="button" data-sxreset="${n}" aria-label="Back to the shipped value">↺</button></label></div>`; };
+  return `<div class="row"><button class="btn" type="button" id="sxOn" aria-pressed="${SFX.on}">Sound on</button><button class="btn" type="button" id="sxAll">Play all</button>`
+    + `<button class="btn" type="button" id="sxCopy">Copy settings</button><button class="btn" type="button" id="sxReset">Reset sound</button></div>`
+    + `<label class="lk"><span>Volume</span><input type="range" id="sxVol" min="0" max="1" step="0.05" value="${SFX.volume}"><output id="sxVolO">${SFX.volume.toFixed(2)}</output></label>`
+    + `<label class="lk"><span>Master trim</span><input type="range" id="sxMaster" min="0" max="2" step="0.05" value="${SFX.master}"><output id="sxMasterO">${SFX.master.toFixed(2)}</output></label>`
+    + `<div class="tuneHead">Letters: one sound at four pitches</div><div class="row">${[...'AGUC'].map(b => `<button class="btn" type="button" data-sxbase="${b}">${b}</button>`).join('')}</div>`
+    + `<div class="tuneHead">Folds: a chord for each segment</div><div class="row">${SEG.LIST.map(s => `<button class="btn" type="button" data-sxfold="${s.fn}">${s.fn}</button>`).join('')}<button class="btn" type="button" data-sxfold="Mover" data-lucky="1">lucky</button></div>`
+    + `<div class="tuneHead">Every sound: ▶ plays it, the slider is how loud</div>${SFX.NAMES.map(row).join('')}`
+    + `<pre id="sxStats"></pre><p class="fine">▶ plays even while sound is off. Somebody else's events use the same sounds, quieter with distance. To make a value everyone's default, put it in SOUNDS in sfx.js. The <a href="/lab/sfx.html" target="_blank" rel="noopener">sound lab</a> shows each sound's shape.</p>`;
+}
+function renderSoundPanel(){ const d = DEV && $('dev').querySelector('[data-sec="sound"] .body'); if (d) d.innerHTML = soundPanel(); }
+function syncSoundPanel(){
+  if (!DEV || !$('sxOn')) return;
+  $('sxOn').setAttribute('aria-pressed', SFX.on); $('sxVol').value = SFX.volume; $('sxVolO').textContent = SFX.volume.toFixed(2);
+}
+let playAllT = 0;
+function wireSoundPanel(){
+  const d = $('dev');
+  d.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.sxg){ const n = t.dataset.sxg; SFX.setGain(n, t.value); d.querySelector(`[data-sxo="${n}"]`).textContent = (+t.value).toFixed(2); t.closest('.tk').classList.toggle('changed', SFX.SOUNDS[n].gain !== SFX.DEFAULT_GAIN[n]); }
+    else if (t.id === 'sxVol'){ SFX.setVolume(t.value); $('sxVolO').textContent = (+t.value).toFixed(2); $('sVol').value = SFX.volume; }
+    else if (t.id === 'sxMaster'){ SFX.setMaster(t.value); $('sxMasterO').textContent = (+t.value).toFixed(2); }
+  });
+  /* letting go of a sound's slider plays it at the new level */
+  d.addEventListener('change', e => { if (e.target.dataset.sxg) SFX.audition(e.target.dataset.sxg); });
+  d.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.sxplay) SFX.audition(b.dataset.sxplay);
+    else if (b.dataset.sxbase) SFX.audition('pickup', {base:b.dataset.sxbase});
+    else if (b.dataset.sxfold) SFX.audition('fold', {fn:b.dataset.sxfold, lucky:!!b.dataset.lucky});
+    else if (b.dataset.sxreset){ e.preventDefault(); SFX.setGain(b.dataset.sxreset, SFX.DEFAULT_GAIN[b.dataset.sxreset]); renderSoundPanel(); }
+    else if (b.id === 'sxOn') setSound(!SFX.on);
+    else if (b.id === 'sxReset'){ SFX.tuneApply(null); renderSoundPanel(); }
+    else if (b.id === 'sxCopy'){ const txt = JSON.stringify(SFX.tuneChanged()); navigator.clipboard && navigator.clipboard.writeText(txt).then(() => say('Sound settings copied.'), () => say(txt)); }
+    else if (b.id === 'sxAll'){
+      /* every sound in turn, a second apart; press again to stop */
+      if (playAllT){ clearTimeout(playAllT); playAllT = 0; return; }
+      let i = 0; const next = () => { if (i >= SFX.NAMES.length){ playAllT = 0; return; } const n = SFX.NAMES[i++]; SFX.audition(n); say(SFX.SOUNDS[n].label); playAllT = setTimeout(next, 1100); }; next();
+    }
+  });
+}
 /* low detail: the goo's outline only (no fill), a lighter lens, and flat ground. The Lo button sets it (remembered either way);
    on a device that stays under about 22 frames a second for 5 seconds of play, it switches on by itself, once */
 const isLow = () => lowOn;
@@ -1559,11 +1641,12 @@ function wireTerrainPanel(){
   });
 }
 /* ---------- dev panel: every setting at once (looks, segments, terrain), to copy out or paste back in ---------- */
-function allSettings(){ return {looks:{filled:looks.filled, lines:looks.lines}, segments:SEG.tuneChanged(), terrain:{settings:terrain.settings, patterns:terrain.patterns}}; }
+function allSettings(){ return {looks:{filled:looks.filled, lines:looks.lines}, segments:SEG.tuneChanged(), terrain:{settings:terrain.settings, patterns:terrain.patterns}, sound:SFX.tuneChanged()}; }
 function applyAllSettings(o){
   if (o.looks){ for (const k of ['filled', 'lines']) if (o.looks[k]) looks[k] = Object.assign(freshLooks()[k], o.looks[k]); applyLook(); syncLookPanel(); }
   else if (o.lines || o.filled){ for (const k of ['filled', 'lines']) if (o[k]) looks[k] = Object.assign(freshLooks()[k], o[k]); applyLook(); syncLookPanel(); }
   if (o.segments){ SEG.tuneReset(); SEG.tuneApply(o.segments); saveTune(); syncTunePanel(); }
+  if (o.sound){ SFX.tuneApply(o.sound); renderSoundPanel(); }
   if (o.terrain){ terrain = Object.assign(freshTerrain(), {place:terrain.place}, {settings:o.terrain.settings || {}, patterns:o.terrain.patterns || {}}); saveTerrain(); syncTerrainPanel(); }
 }
 function wireAllSettings(){
@@ -1627,6 +1710,7 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'x' || e.key === 'X' || e.key === 'Backspace'){ e.preventDefault(); if (world.state === 'play' && me && !paused) doDrop(me); }
   else if (e.key === 'p' || e.key === 'P') togglePause();
   else if (e.key === 'o' || e.key === 'O') toggleLook();
+  else if (e.key === 'm' || e.key === 'M') setSound(!SFX.on);
   else if (e.key === 'r' || e.key === 'R') openPanel();
   else if (e.key === 'Escape' && panelOpen) openPanel(false);
   else if ((e.key === 'v' || e.key === 'V') && !lesson){ if (watchId == null) cycle(1); else stopWatching(); }
@@ -1643,6 +1727,7 @@ function start(){
   RS.S.glyphSize = 4; RS.S.gooSize = 30; RS.restyle();
   readTokens(); buildList(); devSetup();
   try { if (localStorage.getItem('soup2.low') === '1') setLowDetail(true); } catch(e){}
+  syncSound();
   applyLook();
   if (net) $('bPause').hidden = true;   /* a shared room cannot pause */
   reset(); resize();
@@ -1660,6 +1745,7 @@ function start(){
     acc += dt; let n = 0;
     while (acc >= 1 / 60 && n < 3){ const h = Math.min(1 / 30, acc); if (!paused) step(h); acc -= h; n++; }
     if (n === 3) acc = 0;
+    if (SFX.on && !paused) SFX.track(raw, focusP(), world);   /* sound: what just happened to the strand on screen */
     /* while the start screen shows, draw the ground around your strand ahead of time, so the round starts without gaps */
     if (me && !$('overlay').hidden && MAP.world) MAP.warm(me.s.head.x, me.s.head.y, 12, 2);
     /* a watcher has no strand: follow someone as soon as the room's strands arrive */
@@ -1677,7 +1763,7 @@ function start(){
     requestAnimationFrame(frame);
   })(last);
   window.__game = {step, begin, doFold, doDrop, reset, sim, net, world, strike:sim.strike, uvFlash:sim.uvFlash, impact:sim.impact, geyserBurst:sim.geyserBurst,
-    complexity, spawnFrag:sim.spawnFrag, track, get mapEv(){ return sim.mapEv; },
+    complexity, spawnFrag:sim.spawnFrag, track, sfx:SFX, get mapEv(){ return sim.mapEv; },
     get cam(){ return {x:camX, y:camY, scale}; }, get lesson(){ return lesson && {i:lesson.i, target:lesson.target}; },
     get me(){ return me; }, get players(){ return sim.players; }, get frags(){ return sim.frags; }, get nucs(){ return sim.nucs; },
     get timeLeft(){ return sim.timeLeft; }, get over(){ return sim.state === 'over'; }, get fps(){ return window.__fps; }, RS, stage};

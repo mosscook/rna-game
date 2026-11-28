@@ -181,6 +181,51 @@ Free letters don't last forever, as real nucleotides break down in water (hydrol
 
 Recommended set: `?lens=motes,vignette,rim,bokeh,soft,scale`.
 
+## Sound
+
+Sound is **off** until someone presses the **♪** button in the bottom bar (or M). A room of 30 laptops without headphones should be silent unless the teacher wants otherwise, and browsers refuse to start audio before a tap or key press anyway. Once on, it starts quiet, and a slider beside the button sets how loud. Both choices are remembered on that device. Pressing ♪ plays one letter sound, so you hear at once that it is on and how loud.
+
+A good classroom setup is one sound source: open the room on the projector with **Spectate**, and switch sound on there only. A watching tab hears the strand it follows.
+
+There are no audio files. Each sound is a few lines of arithmetic in `public/sfx.js` (sine notes that glide and fade, filtered hiss), made once into a small buffer when sound is first switched on. The palette is soft and wet: plucked notes, bubbles and muffled thumps, all in one five-note scale (D E F♯ A B) so overlapping sounds never clash.
+
+| Sound | When |
+|---|---|
+| Letter picked up | Each letter. One sound at four pitches: the letters that pair are a fifth apart (A with U, G with C), and the bigger molecules (A and G) are the lower notes |
+| Letter dropped or lost | Drop, or loose letters knocked or burned off |
+| Fold | A three-note chord, different for each segment type; a lucky mistake adds two high notes. Junk is a dull double thud |
+| Damage taken, Burned | A hit from a Cleaver, a UV flash, magnesium; a hiss instead when it was lava or a smoker's heat |
+| Cut | Your strand is cut. Your own Cleaver cutting someone is a quick two-note snick, and three rising bubbles say it has grown back |
+| Fragment taken on | A Joiner's take, or a cut-off piece taken back (a little higher) |
+| Repairer sets off, mended, mended by the ice | A rising run of notes; two warm notes; two glassy ones |
+| Strand falls apart, a new core forms | Falling bubbles; a soft swell |
+| Close to a smoker or lava | A low rumble, at most every 2.5 seconds |
+| UV flash coming, UV flash | Two pings when the warning ring appears and again, higher, just before the flash. It is never earlier than the ring on screen (1.8 s, or 4.5 s with a Detector), so sound gives away nothing the screen does not |
+| Meteorite coming, lands | Two falling swells when it appears and again in the last second; a thump and rumble |
+| Geyser | Bubbling before it bursts, then a whoosh |
+| Round starts, 30 seconds left, round over | Short motifs |
+
+**Yours and theirs.** Sounds are for the strand on screen (yours, or the one you are watching). Other strands' hits, cuts, folds and deaths use the same sounds at half level or less, fading with distance (half again at 420 px, nothing past 1500 px) and panned left or right. Flashes, impacts and geysers are full level at their centre and fade the same way. Warnings are full level when you are inside the danger and fade with distance from its edge.
+
+**What it costs.**
+
+- Download: `sfx.js` only, about 12 KB gzipped (34 KB as written, much of it comments). Memory: 31 buffers, 25 seconds of sound, about 2.3 MB, and only once sound has been switched on.
+- With sound off there is no audio device, no buffers, and one `if` a frame.
+- With sound on, the page compares your strand with how it was when the game says it changed (and twice a second besides), and reads the hazard lists five times a second. A frame where nothing happened costs about a microsecond. Nothing is allocated per frame.
+- At most 6 sounds play at once. When all are busy, a warning may take over the least important voice (with an 8 ms fade, so no click), and anything less important is dropped. The same sound will not start again within its `gap` (70 ms for letters), so a burst merges into one.
+- Everything passes through one soft ceiling, so however many sounds pile up the output bends instead of clipping and never passes 0.8 of full scale.
+- After 20 seconds of silence, or when the tab is hidden or sound is switched off, the audio device is let go; it wakes on the next sound.
+
+**How it knows what happened.** `sfx.js` never asks the sim and the sim never hears about sound, so the game plays exactly the same with it on or off (`npm test` checks this, and `npm run fingerprint` is unchanged). It works from what the page can already see: your strand compared with a moment ago (a longer tail is a pickup, new folded segments are a fold, more damaged segments is damage, a resting Cleaver is a cut you made), the map's lists of meteorites, UV flashes and geysers, and the puffs the page draws for hits, cuts and folds nearby. In a room all of that is already mirrored from the server by `net.js`, so rooms needed no new messages and use no extra bandwidth.
+
+**Tuning.** Every sound is one entry in `SOUNDS` in `public/sfx.js`: `gain` (how loud, 0 to 1), `prio` (3 warnings, 2 yours, 1 scenery), `gap`, `len`, `muffle` and `make`, the recipe. Three ways to hear and adjust them:
+
+- **The sound lab**, `/lab/sfx.html`: every sound with a play button, a picture of its shape and pitch, its variants, and a loudness slider.
+- **The dev panel** (`?dev`, **Sound**): the same sliders in the game, a master trim, Play all, and Copy settings. Changes are remembered on that device and ride in **Copy all settings**. To make a value everyone's default, put it in `SOUNDS`.
+- `node tools/sfxwav.mjs` prints each sound's length, level and where its energy sits (small laptop speakers play little below 250 Hz, so every sound keeps most of its energy between 250 Hz and 4 kHz). `--each out/` writes a WAV of each; `--medley docs/sfx/medley.wav` writes them all in a row. `docs/sfx/sheet.png` is a picture of the lab.
+
+To add a sound: add an entry to `SOUNDS`, then call `sfx.play('name')` where the ear decides (`diff`, `hazards`, `round` or `fx` at the bottom of `sfx.js`). `node test/sfx.mjs` holds every sound to the rules (soft start, ends in silence, not harsh, plays on small speakers) and plays a round to check the ear hears a pickup for each letter and a fold for each fold.
+
 ## Watching
 
 Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move between them, **Tour** moves on every 15 seconds, and × (or Esc) goes back to your own strand. While you watch, your strand waits where it is and can still be hit. The bar shows each strand's score, its place, and what a bot is thinking.
@@ -196,6 +241,7 @@ Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move
   - `sim.js` runs the game itself.
   - `rna-strand.js` handles strand physics and SVG drawing.
   - `map.js` builds the map from the regions and runs its moving hazards. `bots.js` runs the bot players, and `net.js` is the multiplayer client.
+  - `sfx.js` makes and plays the sound effects (see Sound). The server does not load it.
 - **`src/worker.js`**: serves the page and sends each room's WebSocket (`/ws/<room>`) to that room's Durable Object.
 - **`src/room.js`**: one Durable Object per room name. It runs `sim.js` for everyone in the room at 30 steps a second and sends each player only what is near them. A room starts in the lobby; the host starts each round (5 minutes of play, then 15 seconds of results, then back to the lobby). Bots keep at least 10 strands in a room, and each room holds up to 12 players. If a player drops out, their strand waits 30 seconds so a refreshed tab gets it back. Once a room is empty for 30 seconds it stops and costs nothing.
 - **`src/game.js` and `src/dom-shim.js`**: let the browser files run on the server, where nothing is drawn.
@@ -238,7 +284,7 @@ Moving hazards (the tide, geysers, shifting ice, meteorites, UV flashes, rafts) 
 
 ## Dev mode
 
-Add `?dev` to any link (`rna.game/?dev`, `rna.game/period3?dev`). The panel's sections fold open and closed (remembered per browser): **Map look**, **Segments**, **Terrain**, **Microscope effects**, **Test tools** and **Reference**. **Copy all settings** at the top puts every look, segment and terrain setting on the clipboard as one JSON, and **Paste settings** applies one. At the top it shows the frame rate and how long each step and frame take, the counts of strands, letters and fragments, the seed and tide, and the ground type, zone, speed and letter richness under the pointer. **Ground map** (or B) tints every cell by its ground type, with a key.
+Add `?dev` to any link (`rna.game/?dev`, `rna.game/period3?dev`). The panel's sections fold open and closed (remembered per browser): **Map look**, **Segments**, **Terrain**, **Microscope effects**, **Sound**, **Test tools** and **Reference**. **Copy all settings** at the top puts every look, segment, terrain and sound setting on the clipboard as one JSON, and **Paste settings** applies one. At the top it shows the frame rate and how long each step and frame take, the counts of strands, letters and fragments, the seed and tide, what the sound is doing (voices in use, sounds played, merged and dropped), and the ground type, zone, speed and letter richness under the pointer. **Ground map** (or B) tints every cell by its ground type, with a key.
 
 **Segments** adjusts each segment type, one at a time (pick it from the row of buttons). Values are grouped into **What it does** (reach, rest and recovery times, bonuses, chances) and **How it looks** (spike lengths when active and resting, chamber size, goo). The Cleaver, for example, has strike reach, rest after a cut, regrow time, the cut-off piece's timings and reach, and spike length active and resting. A changed value is shown in bold with ↺ to put it back, and • marks a changed segment. Changes are remembered on that device. Game values only change single-player games, since a room runs the server's copy. **Copy settings** puts the changes on the clipboard as JSON, to be baked in as the new defaults (in each entry of `segments.js`, or `DEFAULTS` in `rna-strand.js` for the `S.` ones). To make a new value adjustable, add it to the entry's `tune` list (see the top of `segments.js`).
 
@@ -261,7 +307,7 @@ Options: `--rounds 40` (more rounds, less noise), `--seconds 120`, `--seed 7` (r
 
 ## Checking a change
 
-- `npm test` runs before every deploy. It checks that the page scripts parse, checks the registries, and plays a round.
+- `npm test` runs before every deploy. It checks that the page scripts parse, checks the registries, plays a round, and checks the sounds (`test/sfx.mjs`).
 - `npm run fingerprint` plays three rounds with fixed random numbers and compares them with `test/fingerprint.json`. A cleanup that's not meant to change the game must match exactly. A change that is meant to change the game (new rules, new numbers, a new segment or biome) will differ. Play it to check, then record it with `npm run fingerprint -- --save`.
 
 ## Deploying
