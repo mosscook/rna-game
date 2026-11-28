@@ -243,6 +243,7 @@ Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move
   - `rna-strand.js` handles strand physics and SVG drawing.
   - `map.js` builds the map from the regions and runs its moving hazards. `bots.js` runs the bot players, and `net.js` is the multiplayer client.
   - `sfx.js` makes and plays the sound effects (see Sound). The server does not load it.
+  - `ui/` is the interface's look: tokens, shared pieces, the game screen's layout, and the Interface knobs (see Interface).
 - **`src/worker.js`**: serves the page and sends each room's WebSocket (`/ws/<room>`) to that room's Durable Object.
 - **`src/room.js`**: one Durable Object per room name. It runs `sim.js` for everyone in the room at 30 steps a second and sends each player only what is near them. A room starts in the lobby; the host starts each round (10 minutes of play, then 15 seconds of results, then back to the lobby). Bots keep at least 10 strands in a room, and each room holds up to 12 players. If a player drops out, their strand waits 30 seconds so a refreshed tab gets it back. Once a room is empty for 30 seconds it stops and costs nothing.
 - **`src/game.js` and `src/dom-shim.js`**: let the browser files run on the server, where nothing is drawn.
@@ -283,9 +284,34 @@ In `public/biomes.js`:
 
 Moving hazards (the tide, geysers, shifting ice, meteorites, UV flashes, rafts) still live in `map.js`.
 
+## Interface
+
+Everything the player sees that isn't the soup (the HUD, buttons, panels, sheets, bars, the dev panel) is styled from `public/ui/`, and every value in it comes from one file:
+
+| File | What's in it |
+|---|---|
+| `ui/tokens.css` | Every colour, size and shape, as CSS variables. Six **knobs** at the top that a lot follows (size, roundness, outline weight, panel solidity, outline strength, shadow), then the **theme** (text, panels, outlines, the accent, warning, fonts), then the **scales** (type sizes, corner radii, control heights, shadows, layers). The map's palette is at the bottom. |
+| `ui/components.css` | The shared pieces, one class each: `.float` (a panel over the soup), `.btn` (`.sm`, `.go`, `.pulse`, `aria-pressed`), `.x`, `.alt`, `.tag`, `.meta`, `.dot`, `kbd`, `.overlay` and `.sheet`, `.toast`, and `.tool` (the dense knob panel: slider rows, colour pickers, sections). |
+| `ui/game.css` | Where pieces sit on the game screen, and the pieces only this game has: HUD, recipe tracker and list, letter slots, segments, start choices, codon names, scores, the coach, and the microscope lens. |
+| `ui/ui.js` | The Interface knobs (`window.SoupUI`). Each knob moves one variable from `tokens.css`. |
+
+![The interface lab](docs/ui/lab.png)
+
+**Changing the look.** Open `/lab/ui.html` (or the **Interface** section of `?dev`, which is the same panel over the real game). The lab shows every piece in small copies of the game screen over a busy, bright or dark soup, every state of every piece, and the tokens as they are now. Moving a knob changes the look at once, here and in the game, on that device only (it's remembered in the browser, like the map look). The presets are starting points: **wireframe** (square corners, thinner glass, mono titles), **projector** (30% bigger, solid panels) and **high contrast**. To make a change everyone's, press **Copy as CSS** and paste the lines into `:root` in `tokens.css`, or hand them to Claude. **Copy settings** gives JSON instead, which the dev panel's **Paste settings** takes.
+
+**The size knob** scales every floating piece together (CSS `zoom`), for a projector (about 1.3) or a cramped screen (below 1). Above 1 the action bar no longer fits across a phone. **Roundness** at 0 gives square corners everywhere. Fonts are the device's own; nothing loads from other sites.
+
+**Adding to the interface.**
+
+- Use a token for every colour and every value on a scale. A new value goes into `tokens.css` first. `components.css` may not contain raw colours, and `game.css` only between its `raw-colours` markers (the lens is optics, not interface).
+- A piece that more than one screen could use goes in `components.css`; a piece only the game has goes in `game.css`. Add it to `/lab/ui.html` too, in every state.
+- To add a knob: put the variable in `tokens.css`, use it, then add a line to `KNOBS` in `ui.js`.
+- `test/ui.mjs` (part of `npm test`) checks that every `var(--…)` used is defined, that every knob moves a real token and every preset names real knobs, the raw-colour rule, and that the page loads the files in order.
+- There's a light theme in `tokens.css` (`<html data-theme="light">`), unused by the game; the lab can switch to it.
+
 ## Dev mode
 
-Add `?dev` to any link (`rna.game/?dev`, `rna.game/period3?dev`). The panel's sections fold open and closed (remembered per browser): **Map look**, **Segments**, **Terrain**, **Microscope effects**, **Sound**, **Test tools** and **Reference**. **Copy all settings** at the top puts every look, segment, terrain and sound setting on the clipboard as one JSON, and **Paste settings** applies one. At the top it shows the frame rate and how long each step and frame take, the counts of strands, letters and fragments, the seed and tide, what the sound is doing (voices in use, sounds played, merged and dropped), and the ground type, zone, speed and letter richness under the pointer. **Ground map** (or B) tints every cell by its ground type, with a key.
+Add `?dev` to any link (`rna.game/?dev`, `rna.game/period3?dev`). The panel's sections fold open and closed (remembered per browser): **Map look**, **Interface** (see Interface), **Segments**, **Terrain**, **Microscope effects**, **Sound**, **Test tools** and **Reference**. **Copy all settings** at the top puts every look, interface, segment, terrain and sound setting on the clipboard as one JSON, and **Paste settings** applies one. At the top it shows the frame rate and how long each step and frame take, the counts of strands, letters and fragments, the seed and tide, what the sound is doing (voices in use, sounds played, merged and dropped), and the ground type, zone, speed and letter richness under the pointer. **Ground map** (or B) tints every cell by its ground type, with a key.
 
 **Segments** adjusts each segment type, one at a time (pick it from the row of buttons). Values are grouped into **What it does** (reach, rest and recovery times, bonuses, chances) and **How it looks** (spike lengths when active and resting, chamber size, goo). The Cleaver, for example, has strike reach, rest after a cut, regrow time, the cut-off piece's timings and reach, and spike length active and resting. A changed value is shown in bold with ↺ to put it back, and • marks a changed segment. Changes are remembered on that device. Game values only change single-player games, since a room runs the server's copy. **Copy settings** puts the changes on the clipboard as JSON, to be baked in as the new defaults (in each entry of `segments.js`, or `DEFAULTS` in `rna-strand.js` for the `S.` ones). To make a new value adjustable, add it to the entry's `tune` list (see the top of `segments.js`).
 
@@ -308,7 +334,7 @@ Options: `--rounds 40` (more rounds, less noise), `--seconds 120`, `--seed 7` (r
 
 ## Checking a change
 
-- `npm test` runs before every deploy. It checks that the page scripts parse, checks the registries, plays a round, and checks the sounds (`test/sfx.mjs`).
+- `npm test` runs before every deploy. It checks that the page scripts parse, checks the interface system (`test/ui.mjs`), checks the registries, plays a round, and checks the sounds (`test/sfx.mjs`).
 - `npm run fingerprint` plays three rounds with fixed random numbers and compares them with `test/fingerprint.json`. A cleanup that's not meant to change the game must match exactly. A change that is meant to change the game (new rules, new numbers, a new segment or biome) will differ. Play it to check, then record it with `npm run fingerprint -- --save`.
 
 ## Deploying
