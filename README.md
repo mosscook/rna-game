@@ -187,29 +187,30 @@ Sound is **off** until someone presses the **♪** button in the bottom bar (or 
 
 A good classroom setup is one sound source: open the room on the projector with **Spectate**, and switch sound on there only. A watching tab hears the strand it follows.
 
-There are no audio files. Each sound is a few lines of arithmetic in `public/sfx.js` (sine notes that glide and fade, filtered hiss), made once into a small buffer when sound is first switched on. The palette is soft and wet: plucked notes, bubbles and muffled thumps, all in one five-note scale (D E F♯ A B) so overlapping sounds never clash.
+There are no audio files. Each sound is a few lines of arithmetic in `public/sfx.js`, made once into a small buffer when sound is first switched on. The palette is wet and a little eerie, built from five ingredients: **squelch** (noise and low pulses through a ringing filter that slides down for a squish, up for a slurp), **rasp** (a throaty creak, irregular clicks through two formants, like vocal fry or a hinge), **stick** (tiny tacky pops, like velcro or a wet tongue), **gurgle** (clumps of bubble chirps over a wobbling glug) and **eerie** notes (two sines a hair apart that beat, with a stray overtone and a sag in pitch). Notes stay in one five-note scale (D E F♯ A B).
 
 | Sound | When |
 |---|---|
-| Letter picked up | Each letter. One sound at four pitches: the letters that pair are a fifth apart (A with U, G with C), and the bigger molecules (A and G) are the lower notes |
-| Letter dropped or lost | Drop, or loose letters knocked or burned off |
-| Fold | A three-note chord, different for each segment type; a lucky mistake adds two high notes. Junk is a dull double thud |
-| Damage taken, Burned | A hit from a Cleaver, a UV flash, magnesium; a hiss instead when it was lava or a smoker's heat |
-| Cut | Your strand is cut. Your own Cleaver cutting someone is a quick two-note snick, and three rising bubbles say it has grown back |
-| Fragment taken on | A Joiner's take, or a cut-off piece taken back (a little higher) |
-| Repairer sets off, mended, mended by the ice | A rising run of notes; two warm notes; two glassy ones |
-| Strand falls apart, a new core forms | Falling bubbles; a soft swell |
-| Close to a smoker or lava | A low rumble, at most every 2.5 seconds |
-| UV flash coming, UV flash | Two pings when the warning ring appears and again, higher, just before the flash. It is never earlier than the ring on screen (1.8 s, or 4.5 s with a Detector), so sound gives away nothing the screen does not |
-| Meteorite coming, lands | Two falling swells when it appears and again in the last second; a thump and rumble |
-| Geyser | Bubbling before it bursts, then a whoosh |
-| Round starts, 30 seconds left, round over | Short motifs |
+| Letter picked up | Each letter: a wet plip that slurps up. One sound at four pitches: the letters that pair are a fifth apart (A with U, G with C), and the bigger molecules (A and G) are the lower notes |
+| Letter dropped or lost | A sticky peel and a squish: drop, or loose letters knocked or burned off |
+| Fold | A gooey schlorp, then a three-note chord of eerie notes, different for each segment type; a lucky mistake bubbles up after it. Junk is a raspy croak |
+| Damage taken, Burned | A raspy crunch with crackle; a sizzle of pops and hiss when it was lava or a smoker's heat |
+| Cut | A wet tear (pops racing apart, a squelch, a low note that sags). Your own Cleaver cutting someone is a quick shlick; a creak that rises says it has grown back |
+| Fragment taken on | A long slurp and a sticky gloop as it latches on |
+| Repairer sets off, mended, mended by the ice | Chittering and bubbles; a soft glurp and a note; a glassy creak with crystal ticks |
+| Strand falls apart, a new core forms | A long gurgling dissolve under a groan; a soft swell and a pop |
+| Close to a smoker or lava | Deep bubbling and crackle, at most every 2.5 seconds |
+| UV flash coming, UV flash | Two beating pings when the warning ring appears and again just before the flash. Never earlier than the ring on screen (1.8 s, or 4.5 s with a Detector) |
+| Meteorite coming, lands | A falling moan when it appears and again in the last second; a thump, crunch and long gurgle |
+| Geyser | Gurgling before it bursts, then a whoosh |
+| Round starts, 30 seconds left, round over | Short motifs in eerie notes |
+| Around you | Every few seconds, a quiet sound of the place your strand is in, in three takes so it never loops: sloshing and gurgles in the lagoon, dry crackle and breath on the highlands and clay, glugs and distant crackle on the island, bubbling vents and a metal creak in the chimneys, creaks and crystal ticks in the ice, distant moans in open water, and running gurgle when you are in a current |
 
 **Yours and theirs.** Sounds are for the strand on screen (yours, or the one you are watching). Other strands' hits, cuts, folds and deaths use the same sounds at half level or less, fading with distance (half again at 420 px, nothing past 1500 px) and panned left or right. Flashes, impacts and geysers are full level at their centre and fade the same way. Warnings are full level when you are inside the danger and fade with distance from its edge.
 
 **What it costs.**
 
-- Download: `sfx.js` only, about 12 KB gzipped (34 KB as written, much of it comments). Memory: 31 buffers, 25 seconds of sound, about 2.3 MB, and only once sound has been switched on.
+- Download: `sfx.js` only, about 12 KB gzipped (34 KB as written, much of it comments). Memory: 52 buffers, about 62 seconds of sound, about 5.8 MB, and only once sound has been switched on.
 - With sound off there is no audio device, no buffers, and one `if` a frame.
 - With sound on, the page compares your strand with how it was when the game says it changed (and twice a second besides), and reads the hazard lists five times a second. A frame where nothing happened costs about a microsecond. Nothing is allocated per frame.
 - At most 6 sounds play at once. When all are busy, a warning may take over the least important voice (with an 8 ms fade, so no click), and anything less important is dropped. The same sound will not start again within its `gap` (70 ms for letters), so a burst merges into one.

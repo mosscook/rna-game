@@ -65,6 +65,67 @@ function bubbles(o, t0, dur, n, fLo, fHi, amp, swell){
     tone(o, t0 + u * dur, 0.07, f, f * (1.5 + rand() * 0.5), amp * (swell ? 0.35 + 0.65 * u : 0.5 + 0.5 * rand()), 0.03, 0.006);
   }
 }
+/* ---- the wetter, stranger blocks: squelch, rasp, stick, gurgle, eerie ----
+   resonate: a resonant band-pass (a state-variable filter) run over a source signal src(i, u); f is its centre in Hz,
+   or a function of 0..1 (a sweep); q how sharp (higher rings more); shape(u) the loudness over time */
+function resonate(o, t0, dur, src, f, q, amp, shape){
+  const a = Math.floor(t0 * SR), n = Math.min(o.length - a, Math.floor(dur * SR)), sweep = typeof f === 'function'; let lo = 0, bp = 0, F = 0;
+  for (let i = 0; i < n; i++){
+    const u = i / n; if (i === 0 || (sweep && !(i & 15))) F = 2 * Math.sin(Math.PI * Math.min(sweep ? f(u) : f, SR / 6) / SR);
+    const x = src(i, u), hp = x - lo - bp / q; bp += F * hp; lo += F * bp;
+    o[a + i] += bp * amp * (shape ? shape(u) : 1);
+  }
+}
+const noise = () => rand() * 2 - 1;
+/* squelch: something soft pressed and let go. Noise and a few low pulses through a ringing filter that slides from
+   f0 to f1 (down is a squish, up a slurp), with a thump under it */
+function squelch(o, t0, dur, f0, f1, amp, q = 7){
+  const k = Math.log(f1 / f0); let pulse = 0;
+  resonate(o, t0, dur, (i, u) => { pulse = (i % Math.floor(SR / (90 + 60 * u))) < 3 ? 1 : pulse * 0.7; return noise() * 0.6 + pulse; },
+    u => f0 * Math.exp(k * u), q, amp, u => Math.min(1, u * 25) * Math.pow(1 - u, 1.3));
+  tone(o, t0, dur * 0.6, Math.max(260, f0 * 0.5), Math.max(260, f1 * 0.4), amp * 0.35, dur * 0.2, 0.006);
+}
+/* rasp: a throaty creak, vocal fry. Irregular clicks (fr0 -> fr1 a second, jittered) through two formants, so it
+   sounds like a voice or a hinge rather than a buzzer. fm: the first formant's centre, Hz (or a function of 0..1) */
+function rasp(o, t0, dur, fr0, fr1, fm, amp, shape = hump){
+  let next = 0, c = 0;
+  const src = i => { if (i >= next){ const fr = fr0 + (fr1 - fr0) * (i / (dur * SR)); next = i + SR / fr * (0.75 + rand() * 0.5); c = 1; } else c *= 0.6; return c + noise() * 0.08; };
+  resonate(o, t0, dur, src, fm, 4, amp, shape);
+  next = 0; resonate(o, t0, dur, src, typeof fm === 'function' ? u => fm(u) * 2.6 : fm * 2.6, 6, amp * 0.45, shape);
+}
+/* stick: tacky things pulling apart, velcro, a wet tongue. n tiny pops over dur seconds, bunched at the start when peel */
+function stick(o, t0, dur, n, amp, fLo = 900, fHi = 3200, peel = true){
+  for (let k = 0; k < n; k++){
+    const u = peel ? Math.pow(rand(), 1.8) : rand(), f = fLo + (fHi - fLo) * rand(), a = amp * (0.4 + 0.6 * rand()) * (peel ? 1 - u * 0.6 : 1);
+    resonate(o, t0 + u * dur, 0.006 + rand() * 0.01, () => noise(), f, 6, a, u2 => Math.min(1, u2 * 8) * (1 - u2));
+  }
+}
+/* gurgle: liquid moving through a narrow throat. Bubble chirps in clumps (each a quick rising sine), over a low glug:
+   noise through a ringing filter that wobbles a few times a second */
+function gurgle(o, t0, dur, density, fLo, fHi, amp, glug = 0.5){
+  let t = 0;
+  while (t < dur){
+    const clump = 1 + Math.floor(rand() * 4);
+    for (let c = 0; c < clump && t < dur; c++){
+      const f = fLo + (fHi - fLo) * rand() * rand(), d = 0.012 + rand() * 0.03, u = t / dur;
+      tone(o, t0 + t, d * 2.5, f, f * (1.6 + rand()), amp * (0.5 + 0.5 * rand()) * hump(Math.min(1, u * 1.2 + 0.1)), d, 0.003, 2.2);
+      t += d * (0.6 + rand());
+    }
+    t += (0.05 + rand() * 0.25) / density;
+  }
+  if (glug > 0){ const w = 5 + rand() * 6; resonate(o, t0, dur, () => noise(), u => 380 + 150 * Math.sin(TAU * w * u * dur), 14, amp * glug, u => hump(u) * (0.6 + 0.4 * Math.sin(TAU * w * 0.5 * u * dur))); }
+}
+/* eerie: two sines a hair apart (they beat, slowly), a stray overtone that is no whole multiple, a slow wobble and a
+   sag in pitch. A note that is not quite right */
+function eerie(o, t0, dur, f, amp, sag = 0.03, att = 0.08){
+  const a = Math.floor(t0 * SR), n = Math.min(o.length - a, Math.floor(dur * SR)), na = Math.max(1, Math.floor(att * SR)); let p1 = 0, p2 = 0, p3 = 0;
+  for (let i = 0; i < n; i++){
+    const u = i / n, wob = 1 + 0.006 * Math.sin(TAU * 5.3 * u * dur), ff = f * (1 - sag * u) * wob;
+    p1 += TAU * ff / SR; p2 += TAU * ff * 1.013 / SR; p3 += TAU * ff * 2.41 / SR;
+    let e = Math.pow(1 - u, 1.4); if (i < na) e *= 0.5 - 0.5 * Math.cos(Math.PI * i / na);
+    o[a + i] += (Math.sin(p1) + Math.sin(p2) * 0.8 + Math.sin(p3) * 0.18 * (1 - u)) * amp * 0.5 * e;
+  }
+}
 /* the finishing pass every sound gets: muffle it (water takes the top off), cut the silence off the end, fade the last
    20 ms, and bring the loudest point to 1 so each sound's gain below means the same thing */
 function finish(o, muffle){
@@ -94,85 +155,92 @@ const CHORDS = {Mover:[12, 19, 24], Cleaver:[19, 24, 26], Membrane:[7, 12, 16], 
    len   seconds;  muffle: the low-pass over the whole sound, Hz (default 5000)
    far   how much of it is left when it is somebody else's, before distance (default 0.5)
    make(o, v)  the recipe. v is the variant, for the sounds that have them (variants lists the ones made ahead of time) */
+const AMB = ['1', '2', '3'];      /* each ambient sound comes in three takes, so the background never loops audibly */
 const SOUNDS = {
-  pickup:{label:'Letter picked up', gain:0.26, prio:2, gap:0.07, len:0.26,
-    make(o){ tone(o, 0, 0.05, 470, 590, 0.5, 0.03, 0.003); pluck(o, 0.012, 587.33, 1, 0.075, 0.5); }},
-  drop:{label:'Letter dropped or lost', gain:0.2, prio:1, gap:0.08, len:0.2,
-    make(o){ tone(o, 0, 0.16, 560, 300, 1, 0.05, 0.004, 0.6); }},
-  fold:{label:'Fold: a working segment', gain:0.36, prio:2, gap:0.2, len:0.95, variants:Object.keys(CHORDS),
-    /* v: 'Mover', or 'Mover+' for a lucky fold (one more note on top, an octave above the last) */
+  /* ---- your strand ---- */
+  pickup:{label:'Letter picked up', gain:0.3, prio:2, gap:0.07, len:0.22, muffle:4200,
+    make(o){ squelch(o, 0, 0.12, 380, 1300, 0.9, 9); tone(o, 0.03, 0.12, 520, 820, 0.45, 0.04, 0.004, 2); }},
+  drop:{label:'Letter dropped or lost', gain:0.24, prio:1, gap:0.08, len:0.26, muffle:3800,
+    make(o){ stick(o, 0, 0.08, 7, 0.7, 1200, 3000); squelch(o, 0.03, 0.18, 900, 320, 0.7); }},
+  fold:{label:'Fold: a working segment', gain:0.36, prio:2, gap:0.2, len:1.1, variants:Object.keys(CHORDS), muffle:4500,
+    /* a gooey schlorp as it folds, then its chord: notes that beat and sag a little. v: 'Mover', or 'Mover+' for a lucky fold */
     make(o, v = 'Mover'){
       const lucky = v.endsWith('+'), ch = CHORDS[lucky ? v.slice(0, -1) : v] || CHORDS.Mover;
-      tone(o, 0, 0.09, st(ch[0]) * 0.5, st(ch[0]), 0.35, 0.05, 0.004);
-      ch.forEach((n, i) => pluck(o, 0.03 + i * 0.07, st(n), 1 - i * 0.12, 0.2 + i * 0.03, 0.4));
-      if (lucky){ pluck(o, 0.03 + 3 * 0.07, st(ch[2] + 12), 0.5, 0.22, 0.9); pluck(o, 0.03 + 4 * 0.07, st(ch[2] + 19), 0.35, 0.22, 0.9); }
+      squelch(o, 0, 0.22, 260, 1100, 0.7, 6);
+      ch.forEach((n, i) => eerie(o, 0.12 + i * 0.08, 0.8 - i * 0.1, st(n), 0.75 - i * 0.12, 0.02, 0.02));
+      if (lucky) gurgle(o, 0.3, 0.6, 3, 900, 2400, 0.45, 0);
     }},
-  junk:{label:'Fold: junk', gain:0.34, prio:2, gap:0.2, len:0.34, muffle:1400,
-    make(o){ pluck(o, 0, st(0), 1, 0.06, 0); pluck(o, 0.08, st(-2), 0.8, 0.07, 0); hiss(o, 0, 0.06, 0.25, 900, 200, fall(8)); }},
-  damage:{label:'Damage taken (or a hit nearby)', gain:0.5, prio:2, gap:0.12, len:0.34, muffle:2600,
-    make(o){ tone(o, 0, 0.2, 440, 210, 1, 0.07, 0.005, 0.5); hiss(o, 0, 0.09, 0.5, 1600, 300, fall(7)); }},
-  sizzle:{label:'Burned: lava or a smoker\'s heat', gain:0.32, prio:2, gap:0.3, len:0.7, muffle:4200,
+  junk:{label:'Fold: junk', gain:0.36, prio:2, gap:0.2, len:0.45, muffle:1800,
+    make(o){ rasp(o, 0, 0.32, 70, 38, u => 650 - 300 * u, 1, u => Math.min(1, u * 20) * Math.pow(1 - u, 1.5)); squelch(o, 0.02, 0.2, 600, 260, 0.5, 5); }},
+  damage:{label:'Damage taken (or a hit nearby)', gain:0.5, prio:2, gap:0.12, len:0.42, muffle:3000,
+    make(o){ rasp(o, 0, 0.3, 120, 45, u => 1100 - 600 * u, 1, u => Math.min(1, u * 30) * Math.pow(1 - u, 2)); stick(o, 0, 0.12, 10, 0.6, 1400, 3200); squelch(o, 0.03, 0.25, 700, 280, 0.5); }},
+  sizzle:{label:'Burned: lava or a smoker\'s heat', gain:0.34, prio:2, gap:0.3, len:0.8, muffle:3800,
+    make(o){ stick(o, 0, 0.7, 40, 0.75, 1500, 3600, false); hiss(o, 0, 0.7, 0.35, 3600, 1200, fall(4)); rasp(o, 0, 0.5, 90, 50, 800, 0.5, fall(5)); }},
+  cut:{label:'Cut: a strand is cut', gain:0.42, prio:2, gap:0.2, len:0.75, muffle:3400,
+    /* a wet tear: tacky pops racing apart, a squelch, then a low note that sags */
+    make(o){ stick(o, 0, 0.14, 22, 0.8, 1000, 3200); squelch(o, 0.05, 0.3, 1400, 300, 0.8, 6); eerie(o, 0.1, 0.6, st(0), 0.6, 0.12, 0.03); }},
+  snick:{label:'Your Cleaver cut someone', gain:0.34, prio:2, gap:0.2, len:0.4, muffle:4200,
+    make(o){ squelch(o, 0, 0.08, 500, 2200, 0.9, 10); stick(o, 0.02, 0.1, 9, 0.5, 1600, 3400); eerie(o, 0.05, 0.3, st(19), 0.4, 0.08, 0.01); }},
+  regrow:{label:'Cleaver grown back', gain:0.28, prio:2, gap:0.3, len:0.6, muffle:3800,
+    /* a creak that rises, as if something stretched back into shape */
+    make(o){ rasp(o, 0, 0.45, 25, 110, u => 400 + 900 * u, 1); gurgle(o, 0.1, 0.4, 3, 600, 1600, 0.35, 0); }},
+  join:{label:'Fragment or cut-off piece taken on', gain:0.38, prio:2, gap:0.3, len:0.8, muffle:3600,
+    /* a long slurp, then a sticky gloop as it latches on */
+    make(o){ squelch(o, 0, 0.45, 220, 1500, 0.9, 5); gurgle(o, 0.05, 0.4, 4, 500, 1400, 0.4, 0.3); squelch(o, 0.42, 0.22, 900, 300, 0.7, 8); stick(o, 0.45, 0.12, 8, 0.4); }},
+  repairer:{label:'Repairer sets off', gain:0.3, prio:2, gap:0.5, len:1.0, muffle:4200,
+    /* chittering: a quick, bright creak that flutters, and bubbles running up the strand */
+    make(o){ rasp(o, 0, 0.8, 140, 220, u => 900 + 500 * Math.sin(u * 40), 0.8); gurgle(o, 0.1, 0.8, 3, 700, 2000, 0.45, 0); }},
+  mend:{label:'A segment mended', gain:0.32, prio:2, gap:0.25, len:0.7, muffle:3200,
+    make(o){ squelch(o, 0, 0.18, 300, 800, 0.6, 7); eerie(o, 0.1, 0.55, st(12), 0.8, -0.03, 0.04); }},
+  icemend:{label:'Mended by the ice', gain:0.26, prio:2, gap:0.25, len:1.1, muffle:5500,
+    /* a glassy creak and crystal ticks */
+    make(o){ rasp(o, 0, 0.7, 12, 30, u => 1600 - 500 * u, 0.6, u => hump(u) * 0.8); stick(o, 0.05, 0.8, 14, 0.5, 2400, 3800, false); eerie(o, 0.1, 0.9, st(28), 0.5, 0.01, 0.1); }},
+  death:{label:'Strand falls apart', gain:0.44, prio:2, gap:0.6, len:1.6, muffle:2800,
+    /* a long gurgling dissolve, under a creak that groans down */
+    make(o){ gurgle(o, 0, 1.4, 2.5, 300, 1100, 0.7, 0.7); rasp(o, 0.05, 1.2, 60, 18, u => 900 - 550 * u, 0.7, u => hump(Math.sqrt(u)) * (1 - u)); eerie(o, 0, 1.3, st(7), 0.4, 0.2, 0.05); }},
+  respawn:{label:'A new core forms', gain:0.3, prio:2, gap:0.6, len:1.0, muffle:4200,
+    make(o){ eerie(o, 0, 0.9, st(12), 0.6, -0.02, 0.4); eerie(o, 0.05, 0.85, st(19), 0.45, -0.02, 0.45); squelch(o, 0.5, 0.16, 300, 1100, 0.6, 9); }},
+  /* ---- hazards ---- */
+  heat:{label:'Close to a smoker or lava', gain:0.36, prio:1, gap:2.5, len:1.2, muffle:2000,
+    make(o){ gurgle(o, 0, 1.1, 2, 300, 700, 0.6, 0.9); stick(o, 0.1, 1.0, 12, 0.35, 1200, 2600, false); }},
+  uvwarn:{label:'UV flash coming', gain:0.34, prio:3, gap:0.3, len:0.5, muffle:6000,
+    make(o){ eerie(o, 0, 0.22, st(24), 1, -0.04, 0.01); eerie(o, 0.13, 0.32, st(28), 1, -0.05, 0.01); }},
+  uvflash:{label:'UV flash', gain:0.3, prio:2, gap:0.2, len:0.9, muffle:5500,
+    make(o){ hiss(o, 0, 0.6, 0.45, 4500, 1800, fall(6)); stick(o, 0, 0.5, 18, 0.5, 2000, 3800, false); [31, 35].forEach((n, i) => eerie(o, i * 0.02, 0.8, st(n), 0.5, 0.04, 0.005)); }},
+  meteorwarn:{label:'Meteorite coming', gain:0.42, prio:3, gap:0.5, len:1.1, muffle:2600,
+    /* a moan that falls, twice: low, but with enough at 300-700 Hz to come out of a laptop's small speakers */
+    make(o){ for (const t of [0, 0.48]){ eerie(o, t, 0.5, 470, 1, 0.3, 0.12); rasp(o, t, 0.5, 30, 22, u => 650 - 250 * u, 0.35); } }},
+  impact:{label:'Meteorite lands', gain:0.58, prio:3, gap:0.5, len:1.6, muffle:2400,
     make(o){
-      hiss(o, 0, 0.7, 0.7, 4200, 1300, u => Math.min(1, u * 30) * Math.exp(-u * 4.5) * (0.6 + 0.4 * Math.sin(u * 150)));
-      for (let k = 0; k < 9; k++) hiss(o, 0.03 + rand() * 0.4, 0.012, 0.9, 5000, 1800, hump);
-      tone(o, 0, 0.18, 300, 170, 0.5, 0.06, 0.006);
+      tone(o, 0, 0.5, 400, 150, 1, 0.16, 0.012, 0.4); rasp(o, 0, 0.5, 90, 30, u => 900 - 500 * u, 0.9, fall(5));
+      stick(o, 0, 0.3, 20, 0.6, 1000, 2600); gurgle(o, 0.2, 1.3, 2.5, 300, 900, 0.6, 0.6);
     }},
-  cut:{label:'Cut: a strand is cut', gain:0.4, prio:2, gap:0.2, len:0.6, muffle:3600,
-    make(o){
-      hiss(o, 0, 0.05, 0.7, 3000, 500, fall(6));
-      tone(o, 0.01, 0.34, st(24), st(12), 0.8, 0.12, 0.004, 0.5); tone(o, 0.01, 0.3, st(24) * 2.76, st(12) * 2.76, 0.16, 0.05);
-      tone(o, 0.02, 0.3, 380, 190, 0.8, 0.09, 0.008, 0.5);
-    }},
-  snick:{label:'Your Cleaver cut someone', gain:0.34, prio:2, gap:0.2, len:0.36,
-    make(o){ hiss(o, 0, 0.03, 0.5, 4500, 1200, u => Math.min(1, u * 12) * Math.exp(-u * 5)); pluck(o, 0.005, st(19), 0.9, 0.05, 0.8); pluck(o, 0.07, st(26), 1, 0.07, 0.8); }},
-  regrow:{label:'Cleaver grown back', gain:0.26, prio:2, gap:0.3, len:0.42,
-    make(o){ [[0, 420], [0.09, 530], [0.18, 670]].forEach(([t, f], i) => tone(o, t, 0.09, f, f * 1.9, 0.7 + i * 0.15, 0.04, 0.006)); pluck(o, 0.2, st(26), 0.4, 0.09, 0.6); }},
-  join:{label:'Fragment or cut-off piece taken on', gain:0.36, prio:2, gap:0.3, len:0.62,
-    make(o){ tone(o, 0, 0.14, 250, 620, 0.9, 0.09, 0.012, 1.6); pluck(o, 0.13, st(12), 0.8, 0.2, 0.3); pluck(o, 0.15, st(19), 0.7, 0.22, 0.3); }},
-  repairer:{label:'Repairer sets off', gain:0.3, prio:2, gap:0.5, len:0.95,
-    make(o){ [16, 19, 24, 28, 31].forEach((n, i) => pluck(o, i * 0.075, st(n), 0.9 - i * 0.1, 0.22, 0.7)); hiss(o, 0, 0.5, 0.06, 5000, 2500, hump); }},
-  mend:{label:'A segment mended', gain:0.3, prio:2, gap:0.25, len:0.6, muffle:3200,
-    make(o){ pluck(o, 0, st(7), 0.9, 0.16, 0.15); pluck(o, 0.12, st(12), 1, 0.2, 0.15); }},
-  icemend:{label:'Mended by the ice', gain:0.24, prio:2, gap:0.25, len:0.9, muffle:6500,
-    make(o){ pluck(o, 0, st(28), 1, 0.3, 1); pluck(o, 0.1, st(31), 0.7, 0.32, 1); tone(o, 0, 0.5, st(40), st(40), 0.1, 0.2, 0.01); }},
-  death:{label:'Strand falls apart', gain:0.42, prio:2, gap:0.6, len:1.25, muffle:3000,
-    make(o){
-      [[0, 700], [0.1, 560], [0.22, 450], [0.37, 350], [0.55, 270], [0.76, 210]].forEach(([t, f], i) => tone(o, t, 0.2, f, f * 0.62, 1 - i * 0.1, 0.08, 0.006));
-      hiss(o, 0, 1.2, 0.3, 1100, 250, u => hump(Math.sqrt(u)) * (1 - u)); bubbles(o, 0.05, 0.9, 8, 300, 900, 0.3, false);
-    }},
-  respawn:{label:'A new core forms', gain:0.28, prio:2, gap:0.6, len:0.75,
-    make(o){ tone(o, 0, 0.6, st(12), st(12), 0.6, 0.5, 0.22); tone(o, 0, 0.6, st(19), st(19), 0.45, 0.5, 0.28); tone(o, 0.3, 0.12, 400, 900, 0.5, 0.06, 0.01); pluck(o, 0.4, st(24), 0.7, 0.14, 0.5); }},
-  heat:{label:'Close to a smoker or lava', gain:0.36, prio:1, gap:2.5, len:1.0, muffle:1800,
-    make(o){
-      hiss(o, 0, 1.0, 1, 900, 280, u => hump(u) * (0.75 + 0.25 * Math.sin(u * 56)));
-      tone(o, 0, 1.0, 262, 247, 0.3, 2, 0.3); bubbles(o, 0.1, 0.8, 6, 320, 620, 0.28, false);
-    }},
-  uvwarn:{label:'UV flash coming', gain:0.34, prio:3, gap:0.3, len:0.4, muffle:6500,
-    make(o){ pluck(o, 0, st(24), 0.9, 0.06, 0.6); pluck(o, 0.11, st(28), 1, 0.08, 0.6); }},
-  uvflash:{label:'UV flash', gain:0.3, prio:2, gap:0.2, len:0.8, muffle:6500,
-    make(o){ hiss(o, 0, 0.6, 0.5, 4500, 1800, fall(6)); [31, 35, 38].forEach((n, i) => tone(o, i * 0.012, 0.7, st(n), st(n) * 0.985, 0.5 - i * 0.1, 0.2, 0.006)); }},
-  meteorwarn:{label:'Meteorite coming', gain:0.4, prio:3, gap:0.5, len:1.0, muffle:2600,
-    /* two soft swells, falling: low, but with enough at 300-700 Hz to come out of a laptop's small speakers */
-    make(o){ for (const t of [0, 0.46]) { const e = 0.42;
-      const a = Math.floor(t * SR), n = Math.floor(e * SR); let p1 = 0, p2 = 0;
-      for (let i = 0; i < n; i++){ const u = i / n, f = 470 - 130 * u; p1 += TAU * f / SR; p2 += TAU * f * 2 / SR; o[a + i] += (Math.sin(p1) + 0.25 * Math.sin(p2)) * Math.pow(hump(u), 1.5); }
-      hiss(o, t, e, 0.12, 1100, 300, hump); } }},
-  impact:{label:'Meteorite lands', gain:0.58, prio:3, gap:0.5, len:1.5, muffle:2400,
-    make(o){
-      tone(o, 0, 0.5, 400, 150, 1, 0.16, 0.012, 0.4); tone(o, 0, 0.4, 620, 260, 0.45, 0.1, 0.012, 0.4);
-      hiss(o, 0, 0.5, 0.8, 1400, 280, fall(5)); hiss(o, 0.05, 1.4, 0.45, 800, 250, u => hump(Math.sqrt(u)) * (1 - u));
-      bubbles(o, 0.25, 1.0, 10, 300, 800, 0.2, false);
-    }},
-  bubbles:{label:'Geyser about to burst', gain:0.24, prio:1, gap:1, len:1.5,
-    make(o){ bubbles(o, 0, 1.4, 22, 420, 1300, 1, true); }},
-  geyser:{label:'Geyser bursts', gain:0.4, prio:2, gap:0.5, len:1.0, muffle:4500,
-    make(o){ hiss(o, 0, 0.9, 1, u => 500 + 3200 * Math.sin(Math.PI * Math.min(1, u * 1.6) / 2), 250, u => Math.min(1, u * 14) * Math.pow(1 - u, 1.6)); tone(o, 0, 0.3, 200, 520, 0.4, 0.14, 0.02); bubbles(o, 0.1, 0.7, 12, 500, 1500, 0.3, false); }},
-  start:{label:'Round starts', gain:0.34, prio:2, gap:1, len:1.1,
-    make(o){ tone(o, 0, 0.1, 300, 600, 0.3, 0.05, 0.006); [12, 19, 24].forEach((n, i) => pluck(o, 0.04 + i * 0.12, st(n), 0.85 + i * 0.07, 0.3, 0.4)); }},
-  thirty:{label:'30 seconds left', gain:0.26, prio:2, gap:1, len:0.7,
-    make(o){ pluck(o, 0, st(19), 1, 0.12, 0.3); pluck(o, 0.17, st(19), 0.85, 0.12, 0.3); pluck(o, 0.34, st(24), 0.6, 0.16, 0.3); }},
-  end:{label:'Round over', gain:0.36, prio:3, gap:1, len:1.7,
-    make(o){ [24, 19, 16, 12].forEach((n, i) => pluck(o, i * 0.14, st(n), 0.9, 0.4, 0.4)); pluck(o, 0.62, st(0), 0.7, 0.5, 0.2); pluck(o, 0.62, st(7), 0.6, 0.5, 0.2); }}
+  bubbles:{label:'Geyser about to burst', gain:0.26, prio:1, gap:1, len:1.5, muffle:4000,
+    make(o){ gurgle(o, 0, 1.45, 5, 400, 1400, 1, 0.5); }},
+  geyser:{label:'Geyser bursts', gain:0.4, prio:2, gap:0.5, len:1.1, muffle:4200,
+    make(o){ hiss(o, 0, 0.9, 1, u => 500 + 3000 * Math.sin(Math.PI * Math.min(1, u * 1.6) / 2), 250, u => Math.min(1, u * 14) * Math.pow(1 - u, 1.6)); gurgle(o, 0.05, 0.9, 6, 500, 1600, 0.6, 0.4); }},
+  /* ---- the round ---- */
+  start:{label:'Round starts', gain:0.34, prio:2, gap:1, len:1.3, muffle:4500,
+    make(o){ squelch(o, 0, 0.25, 250, 1200, 0.6, 6); [12, 19, 24].forEach((n, i) => eerie(o, 0.1 + i * 0.12, 1.0 - i * 0.15, st(n), 0.8, -0.015, 0.02)); }},
+  thirty:{label:'30 seconds left', gain:0.28, prio:2, gap:1, len:0.9, muffle:4500,
+    make(o){ eerie(o, 0, 0.3, st(19), 1, 0.03, 0.01); eerie(o, 0.18, 0.3, st(19), 0.85, 0.03, 0.01); eerie(o, 0.36, 0.5, st(24), 0.7, 0.05, 0.01); }},
+  end:{label:'Round over', gain:0.36, prio:3, gap:1, len:1.9, muffle:3800,
+    make(o){ [24, 19, 16, 12].forEach((n, i) => eerie(o, i * 0.15, 1.2, st(n), 0.8, 0.04, 0.02)); gurgle(o, 0.6, 1.1, 1.5, 300, 900, 0.4, 0.5); }},
+  /* ---- around you: a quiet background that changes with the place you are in (see the ear's ambience) ---- */
+  amb_tidal:{label:'Around: lagoon and flats (sloshing, gurgles)', gain:0.16, prio:1, gap:1.5, len:1.9, variants:AMB, muffle:2600,
+    make(o){ resonate(o, 0, 1.8, () => noise(), u => 380 + 300 * hump(u), 3, 0.5, u => Math.pow(hump(u), 1.5)); gurgle(o, 0.3, 1.3, 1.2, 350, 1100, 0.5, 0.2); }},
+  amb_flats:{label:'Around: highlands and clay (dry crackle, breath)', gain:0.14, prio:1, gap:1.5, len:1.8, variants:AMB, muffle:3200,
+    make(o){ hiss(o, 0, 1.7, 0.35, u => 900 + 500 * Math.sin(u * 5), 300, u => Math.pow(hump(u), 2)); stick(o, 0.1, 1.5, 10, 0.5, 1200, 3000, false); }},
+  amb_island:{label:'Around: volcanic island (glugs, distant crackle)', gain:0.16, prio:1, gap:1.5, len:1.9, variants:AMB, muffle:2200,
+    make(o){ gurgle(o, 0, 1.8, 1, 320, 700, 0.6, 0.6); stick(o, 0.2, 1.4, 8, 0.35, 900, 2200, false); }},
+  amb_vents:{label:'Around: chimneys (bubbling vents, metal creak)', gain:0.17, prio:1, gap:1.5, len:1.9, variants:AMB, muffle:2600,
+    make(o){ gurgle(o, 0, 1.8, 2.2, 300, 900, 0.6, 0.7); rasp(o, 0.3, 1.2, 9, 16, u => 520 + 80 * Math.sin(u * 9), 0.45, u => hump(u)); }},
+  amb_ice:{label:'Around: ice veins (creaks, crystal ticks)', gain:0.15, prio:1, gap:1.5, len:1.9, variants:AMB, muffle:4200,
+    make(o){ rasp(o, 0, 1.6, 8, 20, u => 450 + 350 * u, 0.7, u => hump(u)); stick(o, 0.2, 1.5, 9, 0.5, 2200, 3700, false); }},
+  amb_deep:{label:'Around: open water (distant moans)', gain:0.16, prio:1, gap:1.5, len:1.9, variants:AMB, muffle:1800,
+    make(o){ eerie(o, 0, 1.8, 290 + rand() * 60, 0.8, 0.08 + rand() * 0.08, 0.6); rasp(o, 0.2, 1.4, 14, 9, u => 420 - 100 * u, 0.4, u => hump(u)); }},
+  amb_stream:{label:'Around: in a current (running gurgle)', gain:0.17, prio:1, gap:1, len:1.6, variants:AMB, muffle:3000,
+    make(o){ gurgle(o, 0, 1.5, 6, 450, 1500, 0.8, 0.5); hiss(o, 0, 1.5, 0.2, 1400, 400, hump); }}
 };
 const NAMES = Object.keys(SOUNDS);
 const DEFAULT_GAIN = Object.fromEntries(NAMES.map(n => [n, SOUNDS[n].gain]));
@@ -290,6 +358,7 @@ function create(o){
       stats.stolen++;
     }
     let variant; if (name === 'fold') variant = (opt && CHORDS[opt.fn] ? opt.fn : 'Mover') + (opt && opt.lucky ? '+' : '');
+    else if (d.variants) variant = opt && opt.v != null ? opt.v : d.variants[0];
     const src = ctx.createBufferSource(); src.buffer = buffer(name, variant);
     const rate = (opt && opt.base && BASE_RATE[opt.base] || 1) * (opt && opt.rate || 1);
     src.playbackRate.value = rate;
@@ -326,7 +395,7 @@ function create(o){
      room sends anyway), and listens to the puffs both draw. So rooms need no new messages. */
   const ear = (() => {
     let who = null, was = null, dirty = false, pollT = 0, hazT = 0, stateWas = null, lobbyWas = false, tlWas = 0, quietT = 0, seedWas = null;
-    let heatAt = -9, clock = 0;
+    let heatAt = -9, clock = 0, ambT = 2, ambK = 0;
     const own = {hit:-9, cut:-9, death:-9, fold:-9, join:-9};      /* when your own strand last made each kind of sound */
     const told = new Map();                                        /* hazards already announced: key -> stage */
     let gey = [];
@@ -446,7 +515,20 @@ function create(o){
         if (dirty || pollT > 0.5 || !was || s.length !== was.len || !!p.alive !== was.alive || (p.rest ? p.rest.size : 0) !== was.rest){ dirty = false; pollT = 0; diff(p); }
         if (slow && MAP && p.alive && !world.lobby) hazards(p, h);
       }
+      if (p && MAP && p.alive) ambience(dt, p.s.head, world);
       puffs();
+    }
+    /* the background: every few seconds, a quiet sound of the place your strand is in (three takes of each, in turn,
+       so it never loops audibly); in a current, the water running past instead, more often */
+    const PLACE = {lagoon:'tidal', stranded:'tidal', salt:'tidal', raft:'tidal', flats:'flats', clay:'flats', uv:'island', spring:'island', crater:'island',
+      lava:'island', pores:'vents', pocket:'vents', smoker:'vents', ice:'ice', slush:'ice', ocean:'deep'};
+    function ambience(dt, h, world){
+      if (world.state !== 'play' && !world.lobby) return;
+      ambT -= dt; if (ambT > 0) return;
+      const fl = MAP.flowAt ? MAP.flowAt(h.x, h.y) : null, stream = fl && (fl.x * fl.x + fl.y * fl.y) > 400;
+      const kind = stream ? 'stream' : PLACE[MAP.zoneAt ? MAP.zoneAt(h.x, h.y) : ''] || 'deep';
+      ambK++; play('amb_' + kind, {v:AMB[ambK % 3]});
+      ambT = (stream ? 1.4 : 2.6) + ((ambK * 0.618) % 1) * (stream ? 1 : 3);
     }
     return {track, fx, fresh, changed(){ dirty = true; }};
   })();
