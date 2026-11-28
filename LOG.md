@@ -208,7 +208,7 @@ Open PRs at start: #1, #2 and #3 (the chain), plus #5 (sound, not an evolve PR).
    - Winner / median 19.3 / 10.7 (−3.5% / −5%). Ties 18% → 11%. Caution is still last (6.0), and its score fell 8.9 → 8.2.
 2. **Bots grab freshly cut pieces** (`bots.js`, a new `grab` mode: swim the tail across a cut piece that carries something worth taking while it can still be taken). The aim was to make cutting pay off for the cutter (IDEAS #5).
    - On main alone: **no clear change**, −2.3 (−6.9 to 3.7). Not opened, not pushed. Traits 0.33 → 0.37, and nothing else moved.
-   - Stacked on idea 1: +5.4 (0.5 to 11.1) against main, which **clears the rule**, and −0.5 (−7.0 to 6.1) against idea 1 alone. **Not opened anyway.** The whole gain is idea 1's, and the grab part makes traits worse (0.27 → 0.39 against idea 1; caution rank 6.2 with 2% wins). An 80-round screen showed most pieces that bots grab go back to the victim, not the cutter, so grabbing blunts cutting instead of rewarding it.
+   - Stacked on idea 1: +5.4 (0.5 to 11.1) against main, which **clears the rule**, and −0.5 (−7.0 to 6.1) against idea 1 alone. **Not opened anyway.** The whole gain is idea 1's, and the grab part makes traits worse (0.27 → 0.39 against idea 1; caution rank 6.2 with 2% wins). A 6-round check of who took grabbed pieces found 3 victims, 1 bystander and no cutters. Grabbing blunts cutting instead of rewarding it.
 
 **New ideas for later runs**
 
