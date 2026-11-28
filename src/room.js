@@ -3,8 +3,8 @@
    (the same sim.js the browser uses for single-player) and sends each player what is near them,
    in the format public/net.js reads.
 
-   Life of a room: the first player wakes it into the lobby, a small practice pool with no bots or clock. The host (whoever
-   has been here longest, a watch-only tab included) presses Start; everyone moves to a fresh map, bots fill the empty seats,
+   Life of a room: the first player wakes it into the lobby, a small practice pool with no bots or clock. The host (the first
+   to arrive, a watch-only tab included, and kept by that tab through a refresh or a dropped connection) presses Start; everyone moves to a fresh map, bots fill the empty seats,
    and the round runs. After the results screen the room goes back to the lobby for the host to start the next one. When the last player leaves, the room waits a
    little in case it was a refresh, then stops its loop and is forgotten. Nothing about players is stored. */
 import {DurableObject} from 'cloudflare:workers';
@@ -31,6 +31,8 @@ const MAX_MSG = 300, MSG_PER_SEC = 60;
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const randomCodon = () => [0, 0, 0].map(() => 'AUGC'[Math.floor(Math.random() * 4)]).join('');
+const TOK = /^[a-z0-9]{6,40}$/i;
+const tokOf = v => typeof v === 'string' && TOK.test(v) ? v : null;
 
 export class GameRoom extends DurableObject {
   constructor(ctx, env){
@@ -41,6 +43,7 @@ export class GameRoom extends DurableObject {
     this.timer = null;
     /* shorter rounds for local testing: wrangler dev --var ROUND_SECONDS:20 */
     this.round = Number(env && env.ROUND_SECONDS) || ROUND;
+    this.serial = 0;
     this.results = Number(env && env.RESULTS_SECONDS) || RESULTS;
   }
 
@@ -53,7 +56,7 @@ export class GameRoom extends DurableObject {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', {status:426});
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     server.accept();
-    const c = {ws:server, p:null, watcher:false, watch:null, known:new Map(), budget:MSG_PER_SEC, budgetAt:Date.now(), cx:0, cy:0};
+    const c = {n:++this.serial, tok:null, ws:server, p:null, watcher:false, watch:null, known:new Map(), budget:MSG_PER_SEC, budgetAt:Date.now(), cx:0, cy:0};
     this.clients.add(c);
     if (!this.game) this.wake();
     server.addEventListener('message', e => this.onMessage(c, e.data));
@@ -77,6 +80,9 @@ export class GameRoom extends DurableObject {
     }});
     this.sim = this.game.sim;
     this.hostKey = null;
+    /* host: the client hosting, its tab token (so a refresh keeps it), how long to hold it for a dropped host, and the claim:
+       a key given to the room's first host, which takes host back from any tab that later presents it */
+    this.hostC = null; this.hostTok = null; this.hostWait = 0; this.claim = null; this.claimTok = null;
     this.auto = false; this.autoAt = 0;
     this.toLobby(false);
     this.last = Date.now(); this.acc = 0;
@@ -174,15 +180,18 @@ export class GameRoom extends DurableObject {
   }
   join(c, m){
     if (c.p || c.watcher) return;
+    c.tok = tokOf(m.tok);
+    /* the room's first host coming back (its key is kept in that browser): host again, whatever tab it is now */
+    if (this.claim && typeof m.hk === 'string' && m.hk === this.claim){ this.hostC = c; this.hostTok = c.tok; this.claimTok = c.tok; this.hostWait = 0; }
     if (m.watch){
       /* watch only: no strand, no seat taken from bots */
-      if ([...this.clients].filter(o => o.watcher).length >= MAX_WATCHERS){ this.send(c, {t:'full', watch:1}); try { c.ws.close(1000, 'Too many watchers'); } catch(e){} this.clients.delete(c); return; }
+      if ([...this.clients].filter(o => o.watcher).length >= MAX_WATCHERS){ if (this.hostC === c) this.hostC = null; this.send(c, {t:'full', watch:1}); try { c.ws.close(1000, 'Too many watchers'); } catch(e){} this.clients.delete(c); return; }
       c.watcher = true;
       this.welcome(c);
       return;
     }
     const name = typeof m.name === 'string' && /^[AUGC]{3}$/.test(m.name) ? m.name : randomCodon();
-    const tok = typeof m.tok === 'string' && /^[a-z0-9]{6,40}$/i.test(m.tok) ? m.tok : null;
+    const tok = c.tok;
     let p = null;
     if (tok){
       /* a refreshed tab, or a dropped connection, takes its strand back */
@@ -191,7 +200,7 @@ export class GameRoom extends DurableObject {
       else for (const o of this.clients) if (o !== c && o.p && o.p.tok === tok){ p = o.p; o.p = null; this.clients.delete(o); try { o.ws.close(1000, 'Opened in another tab'); } catch(e){} break; }
     }
     if (!p){
-      if (this.humanCount() >= MAX_HUMANS){ this.send(c, {t:'full'}); try { c.ws.close(1000, 'Room full'); } catch(e){} this.clients.delete(c); return; }
+      if (this.humanCount() >= MAX_HUMANS){ if (this.hostC === c) this.hostC = null; this.send(c, {t:'full'}); try { c.ws.close(1000, 'Room full'); } catch(e){} this.clients.delete(c); return; }
       p = this.sim.addHuman(name, this.freeColor());
       p.tok = tok;
     }
@@ -202,17 +211,33 @@ export class GameRoom extends DurableObject {
   }
   onClose(c){
     if (!this.clients.delete(c)) return;
+    /* the host dropped: hold host for their tab for the same grace a strand waits, so a refresh or a Wi-Fi blip keeps it */
+    if (c === this.hostC){ this.hostC = null; this.hostWait = c.tok ? Date.now() + GRACE * 1000 : 0; }
     const p = c.p; c.p = null;
     if (!p || !this.sim) return;
     p.tx = p.s.head.x; p.ty = p.s.head.y;
     if (p.tok) this.away.set(p.tok, {p, until:Date.now() + GRACE * 1000});
     else this.sim.leave(p);
   }
-  /* the host: whoever has been here longest (a player or a watch-only tab) */
-  host(){ for (const c of this.clients) if (c.p || c.watcher) return c; return null; }
+  /* the host: the first to arrive (a player or a watch-only tab), kept by that tab's token through a refresh or a dropped
+     connection. Only when the host has been gone longer than the grace does it pass on, to whoever has been here longest. */
+  host(){
+    const live = []; for (const c of this.clients) if (c.p || c.watcher) live.push(c);
+    if (this.hostC && this.clients.has(this.hostC) && (this.hostC.p || this.hostC.watcher)) return this.hostC;
+    if (this.hostTok){
+      const back = live.find(c => c.tok === this.hostTok);
+      if (back){ this.hostC = back; this.hostWait = 0; return back; }
+      if (Date.now() < this.hostWait) return null;
+    }
+    const h = live[0] || null;
+    this.hostC = h; this.hostTok = h ? h.tok : null; this.hostWait = 0;
+    /* the room's first host gets the claim key */
+    if (h && !this.claim && h.tok){ this.claim = crypto.randomUUID().replace(/-/g, ''); this.claimTok = h.tok; }
+    return h;
+  }
   /* tell each client who hosts and whether it is them, when that changes */
   sendHost(force){
-    const h = this.host(), key = h ? (h.p ? 'p' + h.p.id : 'w') + ':' + this.lobby + ':' + this.auto + ':' + this.autoAt : '';
+    const h = this.host(), key = (h ? 'c' + h.n : this.hostWait ? 'wait' : '') + ':' + this.lobby + ':' + this.auto + ':' + this.autoAt;
     if (!force && key === this.hostKey) return;
     this.hostKey = key;
     for (const c of this.clients) if (c.p || c.watcher) this.send(c, this.hostMsg(c));
@@ -220,8 +245,10 @@ export class GameRoom extends DurableObject {
   /* who hosts, whether it is you, the lobby, and auto-start (with seconds left in its countdown) */
   hostMsg(c){
     const h = this.host();
-    return {t:'h', you:c === h ? 1 : 0, name:h ? (h.p ? h.p.name : 'the watcher') : '', lb:this.lobby ? 1 : 0,
+    const m = {t:'h', you:c === h ? 1 : 0, name:h ? (h.p ? h.p.name : 'the watcher') : this.hostWait ? 'the host (reconnecting)' : '', lb:this.lobby ? 1 : 0,
       auto:this.auto ? 1 : 0, mp:this.mapKind === 'classic' ? 'classic' : 'world', in:this.autoAt ? Math.max(0, Math.round((this.autoAt - Date.now()) / 100) / 10) : 0};
+    if (c === h && this.claim && c.tok && c.tok === this.claimTok) m.k = this.claim;   /* the claim key, to the first host only */
+    return m;
   }
   humanCount(){ return this.sim.players.filter(p => !p.isBot).length; }
   freeColor(){
@@ -275,7 +302,10 @@ export class GameRoom extends DurableObject {
     };
     for (const p of sim.players) check(p.s, p.id, false);
     for (const f of sim.frags) check(f.s, f.id, true);
-    for (const key of this.qk.keys()) if (!live.has(key)) this.qk.delete(key);
+    /* fragments that are gone (taken, burst, broken up): pages forget them now, rather than keeping a hidden copy */
+    const goneF = [];
+    for (const key of this.qk.keys()) if (!live.has(key)){ this.qk.delete(key); if (key[0] === 'f') goneF.push(+key.slice(1)); }
+    if (goneF.length) this.broadcast({t:'g', F:goneF});
   }
 
   /* each player gets the strands, fragments, letters and effects near them */

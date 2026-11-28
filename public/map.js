@@ -427,8 +427,11 @@ function update(dt, ev, heads){
   if (meteorT <= 0){
     meteorT = 35 + Math.random() * 30;
     let x, y, tries = 0;
-    const near = heads.length && Math.random() < 0.4;
-    do { x = near ? heads[0].x + (Math.random() - 0.5) * 1400 : 500 + Math.random() * (W - 1000); y = near ? heads[0].y + (Math.random() - 0.5) * 1000 : 500 + Math.random() * (H - 1000); tries++; }
+    /* aimed near a player 40% of the time: in single player that is you; in a room a different player each time (it used to
+       be whoever joined first, every time). heads.aim lists the players' heads; with none, the first strand as before */
+    const near = heads.length && Math.random() < 0.4, pool = heads.aim && heads.aim.length ? heads.aim : heads;
+    const tg = near ? (pool.length > 1 && pool !== heads ? pool[Math.floor(Math.random() * pool.length)] : pool[0]) : null;
+    do { x = near ? tg.x + (Math.random() - 0.5) * 1400 : 500 + Math.random() * (W - 1000); y = near ? tg.y + (Math.random() - 0.5) * 1000 : 500 + Math.random() * (H - 1000); tries++; }
     while (tries < 40 && (SOLID[typeAt(x, y)] || shelterAt(x, y) || typeAt(x, y) === K.DEEP));
     meteors.push({x, y, t:4.5, r:240});
   }

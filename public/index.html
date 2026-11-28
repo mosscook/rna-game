@@ -463,6 +463,7 @@ function renderWatch(){
 }
 
 function reset(){
+  if (watchId != null && !watchOnly) stopWatching();   /* a new round starts on your own strand */
   if (net){ showStart(); return; }
   if (!me) me = sim.addHuman('You', 'stain');
   sim.reset(null, WANT_WORLD ? {world:terrainOpt()} : undefined);
@@ -533,8 +534,9 @@ function devSetup(){
   $('dev').innerHTML = `<pre id="devStats"></pre>`
     + `<div class="row"><button class="btn" type="button" id="allCopy">Copy all settings</button><button class="btn" type="button" id="allPaste">Paste settings</button></div>`
     + sec('look', 'Map look', lookPanel(), true)
-    + sec('segs', 'Segments', tunePanel(), false)
-    + sec('terrain', 'Terrain', terrainPanel(), false)
+    /* in a room the server decides how segments behave and what the map is, so these panels would only mislead */
+    + (solo ? sec('segs', 'Segments', tunePanel(), false) : '')
+    + (solo ? sec('terrain', 'Terrain', terrainPanel(), false) : '')
     + sec('lens', 'Microscope effects', `<div class="row">${LENS.ALL.map(k => `<button class="btn" type="button" data-lens="${k}" aria-pressed="${LENS.has(k)}">${k}</button>`).join('')}</div>`, false)
     + sec('sound', 'Sound', soundPanel(), false)
     + (solo ? sec('test', 'Test tools', `<h3>Add to your strand</h3><div class="row">${seg}</div>`
@@ -544,9 +546,10 @@ function devSetup(){
       + `<button class="btn" type="button" data-do="end">End round</button><button class="btn" type="button" id="dBots" aria-pressed="false">No bots</button></div>`, false) : '')
     + sec('ref', 'Reference', `<div class="row"><button class="btn" type="button" id="dBio" aria-pressed="false">Ground map <kbd>B</kbd></button></div>`
       + `<div class="legend" id="devLegend" hidden>${BIO.CELLS.map((c, i) => `<span style="--c:${devCol(i)}">${c.key.toLowerCase()}</span>`).join('')}</div>`
-      + `<h3>Lucky mistakes (answer key)</h3><pre>${lucky}</pre>`, false);
+      /* the answer key only in single player: in a room, ?dev would hand it to a student */
+      + (solo ? `<h3>Lucky mistakes (answer key)</h3><pre>${lucky}</pre>` : ''), false);
   $('dev').addEventListener('toggle', e => { const d = e.target.closest('[data-sec]'); if (!d) return; devOpen[d.dataset.sec] = d.open; try { localStorage.setItem('soup2.devOpen', JSON.stringify(devOpen)); } catch(err){} }, true);
-  wireLookPanel(); wireTunePanel(); wireTerrainPanel(); wireSoundPanel(); wireAllSettings();
+  wireLookPanel(); if (solo){ wireTunePanel(); wireTerrainPanel(); } wireSoundPanel(); wireAllSettings();
   $('dev').hidden = false;
   $('dBio').addEventListener('click', toggleBiomes);
   $('dev').addEventListener('click', e => {
@@ -1332,7 +1335,7 @@ function renderClock(){
   const s = Math.ceil(world.timeLeft);
   $('time').textContent = world.lobby ? (lesson ? 'Learn' : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   renderLobby();
-  const fp = focusP();
+  const fp = focusP(); if (!fp) return;
   $('score').textContent = complexity(fp);
   const z = fp.alive && !world.lobby ? (ZONE_TEXT[zoneAt(fp.s.head.x, fp.s.head.y)] || '') : '';
   $('zone').textContent = z.split(':')[0];
@@ -1560,7 +1563,10 @@ function syncLows(){ const lows = MAP.lowsOf(Object.assign({}, MAP.LOOK_BASE, lo
    how it looks. Changes are remembered on this device; game values only change single-player games (a room runs the
    server's copy). Copy settings gives JSON that can be baked in as the new defaults ---------- */
 let tuneSeg = 'Cleaver';
-try { const v = JSON.parse(localStorage.getItem('soup2.tune') || 'null'); if (v){ SEG.tuneApply(v.values); if (v.seg) tuneSeg = v.seg; } } catch(e){}
+/* saved segment tuning changes how the game plays, so it applies only to ?dev in single player: never for a plain page
+   load (a student on your laptop), and never in a room, where the server plays by the shipped values and a page predicting
+   with other values rubber-bands */
+try { const v = JSON.parse(localStorage.getItem('soup2.tune') || 'null'); if (v && DEV && !net){ SEG.tuneApply(v.values); if (v.seg) tuneSeg = v.seg; } } catch(e){}
 const saveTune = () => { try { localStorage.setItem('soup2.tune', JSON.stringify({seg:tuneSeg, values:SEG.tuneChanged()})); } catch(e){} };
 const tuneFmt = (v, st) => (+v).toFixed(st >= 1 ? 0 : st >= 0.1 ? 1 : 2);
 function tuneRows(fn){
@@ -1617,7 +1623,8 @@ const PAT_LOCAL = [['scale', 'Size', 0.4, 2.5, 0.05], ['strength', 'Strength', 0
 const PAT_PLACES = ['lagoon', 'flats', 'island', 'chimneys', 'ice', 'ridge'];
 const freshTerrain = () => ({settings:{}, patterns:{}, place:'lagoon'});
 let terrain = freshTerrain(), terrainMs = null;
-try { const v = JSON.parse(localStorage.getItem('soup3.terrain') || 'null'); if (v) terrain = Object.assign(terrain, v); } catch(e){}
+/* saved terrain settings shape single-player maps only with ?dev (rooms always use the server's map) */
+try { const v = JSON.parse(localStorage.getItem('soup3.terrain') || 'null'); if (v && DEV && !net) terrain = Object.assign(terrain, v); } catch(e){}
 const saveTerrain = () => { try { localStorage.setItem('soup3.terrain', JSON.stringify(terrain)); } catch(e){} };
 function terrainOpt(){ return {size:0.7, settings:Object.assign({}, terrain.settings, {patterns:terrain.patterns})}; }
 const terrVal = k => terrain.settings[k] != null ? terrain.settings[k] : WGN.DEFAULTS[k];
@@ -1685,13 +1692,15 @@ function wireTerrainPanel(){
   });
 }
 /* ---------- dev panel: every setting at once (looks, segments, terrain), to copy out or paste back in ---------- */
-function allSettings(){ return {looks:{filled:looks.filled, lines:looks.lines}, segments:SEG.tuneChanged(), terrain:{settings:terrain.settings, patterns:terrain.patterns}, sound:SFX.tuneChanged()}; }
+/* in a room only the look and sound travel: segment and terrain values there are the server's, and pasting them into single
+   player would wipe your own */
+function allSettings(){ const o = {looks:{filled:looks.filled, lines:looks.lines}, sound:SFX.tuneChanged()}; if (!net){ o.segments = SEG.tuneChanged(); o.terrain = {settings:terrain.settings, patterns:terrain.patterns}; } return o; }
 function applyAllSettings(o){
   if (o.looks){ for (const k of ['filled', 'lines']) if (o.looks[k]) looks[k] = Object.assign(freshLooks()[k], o.looks[k]); applyLook(); syncLookPanel(); }
   else if (o.lines || o.filled){ for (const k of ['filled', 'lines']) if (o[k]) looks[k] = Object.assign(freshLooks()[k], o[k]); applyLook(); syncLookPanel(); }
-  if (o.segments){ SEG.tuneReset(); SEG.tuneApply(o.segments); saveTune(); syncTunePanel(); }
+  if (o.segments && !net){ SEG.tuneReset(); SEG.tuneApply(o.segments); saveTune(); syncTunePanel(); }
   if (o.sound){ SFX.tuneApply(o.sound); renderSoundPanel(); }
-  if (o.terrain){ terrain = Object.assign(freshTerrain(), {place:terrain.place}, {settings:o.terrain.settings || {}, patterns:o.terrain.patterns || {}}); saveTerrain(); syncTerrainPanel(); }
+  if (o.terrain && !net){ terrain = Object.assign(freshTerrain(), {place:terrain.place}, {settings:o.terrain.settings || {}, patterns:o.terrain.patterns || {}}); saveTerrain(); syncTerrainPanel(); }
 }
 function wireAllSettings(){
   $('allCopy').addEventListener('click', () => { const txt = JSON.stringify(allSettings()); navigator.clipboard && navigator.clipboard.writeText(txt).then(() => say('All settings copied.'), () => say(txt)); });
@@ -1792,17 +1801,23 @@ function start(){
     if (SFX.on && !paused) SFX.track(raw, focusP(), world);   /* sound: what just happened to the strand on screen */
     /* while the start screen shows, draw the ground around your strand ahead of time, so the round starts without gaps */
     if (me && !$('overlay').hidden && MAP.world) MAP.warm(me.s.head.x, me.s.head.y, 12, 2);
+    /* the strand being watched is gone (the round ended, or a bot left to make room for a player): a watch-only tab moves on
+       to someone else, a player goes back to their own strand. Before this, the screen froze or steering stopped. */
+    if (watchId != null && !L.players.some(p => p.id === watchId)){ if (watchOnly) watch(null); else stopWatching(); }
     /* a watcher has no strand: follow someone as soon as the room's strands arrive */
     if (watchOnly && watchId == null && others().length) watch(others()[0]);
     /* the tour moves on every 15 seconds */
     if (tour && watchId != null){ tourT += dt; if (tourT > 15) cycle(1); }
-    if (me || (watchOnly && watchId != null && focusP())){
+    if (me || watchOnly){
+      /* a watch-only tab with nobody to follow yet (an empty lobby) still keeps its clock and buttons up to date */
       if (uiDirty){ uiDirty = false; renderUI(); }
       clockT += dt; if (clockT > 0.25){ clockT = 0; renderClock(); renderDev(); }
-      const d0 = performance.now();
-      draw(now / 1000);
-      drawMs += (performance.now() - d0 - drawMs) * 0.05;
-      trackHealth(Math.min(1, raw));
+      if (focusP()){
+        const d0 = performance.now();
+        draw(now / 1000);
+        drawMs += (performance.now() - d0 - drawMs) * 0.05;
+        trackHealth(Math.min(1, raw));
+      }
     }
     requestAnimationFrame(frame);
   })(last);

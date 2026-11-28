@@ -99,6 +99,7 @@ function create(o){
         break;
       }
       case 'q': applyQ(m); break;
+      case 'g': for (const id of m.F || []) dropMirror(F, id); break;   /* fragments that no longer exist anywhere */
       case 's': onSnap(m); break;
       case 'a': mini = m.A; for (const [id, x, y] of m.A){ const mm = P.get(id); if (mm){ mm.mx = x; mm.my = y; } } break;
       case 'b': scores.clear(); for (const [id, sc] of m.B) scores.set(id, sc); break;
@@ -107,7 +108,11 @@ function create(o){
       case 'e': state = 'over'; hooks.end(m.rows.map(([id, nm, col, sc, bot, st]) => ({p:P.get(id) || {id, name:nm, col, isBot:!!bot, s:{length:0}}, score:sc,
         stats:st ? {letters:st[0], folds:st[1], cuts:st[2], cutsTaken:st[3], hits:st[4], hitsTaken:st[5], joins:st[6], deaths:st[7]} : null}))); break;
       case 'pong': rtt = rtt * 0.8 + (now() - m.at) * 0.2; break;
-      case 'h': isHost = !!m.you; hostName = m.name || ''; auto = !!m.auto; mapKind = m.mp || 'world'; autoEnd = m.in ? now() + m.in : 0; hooks.host(); break;
+      case 'h':
+        /* the room's first host gets a key, kept in this browser for this room: coming back later (a closed lid, a new tab)
+           takes host back */
+        if (m.k){ try { localStorage.setItem(hkName(), m.k); } catch(e){} }
+        isHost = !!m.you; hostName = m.name || ''; auto = !!m.auto; mapKind = m.mp || 'world'; autoEnd = m.in ? now() + m.in : 0; hooks.host(); break;
       case 'full': hooks.status(m.watch ? 'Too many people are watching this room.' : 'This room is full. Try another room name.'); closedByUs = true; break;
     }
   }
@@ -138,8 +143,9 @@ function create(o){
     /* strands that left your view: hide them until they come back */
     for (const mm of P.values()) if (mm.last != null && mm.last < st - 0.4 && mm.id !== meId){ mm.shown = false; mm.alive = false; }
     /* fragments the server stopped sending (taken in by a Joiner, burst, or out of view): hide them at once, not just
-       stop moving them, and forget them after a while */
-    for (const f of F.values()) if (t - f.seen > 0.3){ f.gone = true; if (f.shown){ f.shown = false; f.s.setVisible(false); } if (t - f.seen > 90) dropMirror(F, f.id); }
+       stop moving them. They are kept, letters and all, until the server says they are gone (a 'g' message): the server
+       sends a fragment's letters only when they change, so a piece forgotten here came back as an empty label */
+    for (const f of F.values()) if (t - f.seen > 0.3){ f.gone = true; if (f.shown){ f.shown = false; f.s.setVisible(false); } }
   }
 
   /* ---------- your own strand: predicted here, corrected by the server ---------- */
@@ -240,14 +246,22 @@ function create(o){
   }
 
   /* ---------- connection ---------- */
+  const hkName = () => 'soup2.hk:' + String(url).replace(/^wss?:\/\/[^/]+/, '');
   function connect(u, nm, opt){
     url = u; name = nm; closedByUs = false; if (opt) watchOnly = !!opt.watch;
     hooks.status('Connecting…');
     ws = new WebSocket(url);
-    ws.onopen = () => { ws.send(JSON.stringify(watchOnly ? {t:'j', watch:1} : {t:'j', name, tok})); hooks.status(''); };
+    ws.onopen = () => {
+      let hk = null; try { hk = localStorage.getItem(hkName()); } catch(e){}
+      const j = watchOnly ? {t:'j', watch:1, tok} : {t:'j', name, tok}; if (hk) j.hk = hk;
+      ws.send(JSON.stringify(j)); hooks.status('');
+    };
     ws.onmessage = onMessage;
-    ws.onclose = () => {
+    ws.onclose = e => {
       if (closedByUs) return;
+      /* the same strand was opened in another tab (Chrome's Duplicate tab copies this tab's token): that tab has it now.
+         Reconnecting here would take it back, and the two tabs would trade it forever */
+      if (e && e.reason === 'Opened in another tab'){ closedByUs = true; hooks.status('This game is open in another tab now. Use that tab, or refresh this one to play here.'); return; }
       /* dropped: try again with a growing wait, keeping the same name */
       retry = Math.min(retry + 1, 6); hooks.status('Connection lost. Reconnecting…');
       setTimeout(() => connect(url, name), 500 * retry);

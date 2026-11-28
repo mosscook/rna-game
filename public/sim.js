@@ -345,7 +345,7 @@ function create(opts){
     }
     spreadNucs(dt);
     crowdT -= dt; if (crowdT <= 0){ crowdT = 1; crowding(); }
-    MAP.update(dt, mapEv, players.filter(p => p.alive).map(p => p.s.head));
+    { const live = players.filter(p => p.alive), heads = live.map(p => p.s.head); heads.aim = live.filter(p => !p.isBot).map(p => p.s.head); MAP.update(dt, mapEv, heads); }
     spawnT += dt; while (spawnT > 0.12){ spawnT -= 0.12; if (nucs.length < nucTarget) spawnNuc(); }
     for (const f of frags.slice()) stepFrag(f, dt);
     if (state !== 'play'){ for (const p of players) if (p.alive) p.s.step(dt, {target:p.s.head, speed:0}); return; }

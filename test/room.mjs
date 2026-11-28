@@ -10,11 +10,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
 
-function player(name, tok){
+function player(name, tok, extra){
   const p = {name, tok, msgs:[], count:{}, bytes:0, id:null, seeds:[], ws:null};
   p.open = () => new Promise((res, rej) => {
     const ws = new WebSocket(`${BASE}/ws/${room}`); p.ws = ws;
-    ws.on('open', () => { ws.send(JSON.stringify({t:'j', name, tok})); res(p); });
+    ws.on('open', () => { ws.send(JSON.stringify(Object.assign({t:'j', name, tok}, extra))); res(p); });
     ws.on('message', d => {
       const s = d.toString(); p.bytes += s.length;
       const m = JSON.parse(s); p.count[m.t] = (p.count[m.t] || 0) + 1; p.last = p.last || {}; p.last[m.t] = m;
@@ -120,9 +120,17 @@ const seeds0 = a.seeds.length;
 await sleep(6000);
 check(a.seeds.length > seeds0 && a.seeds[a.seeds.length - 1] !== a.seeds[seeds0 - 1], 'after the results, a new map loads');
 check(a.last.s.st === 'p' && a.lobby, 'and the room is back in the lobby');
-/* the host leaves: the next player who has been here longest takes over */
+/* the host drops: host is held for their tab (a refresh, a Wi-Fi blip) rather than handed to whoever is next */
+const key = a.host && a.host.k;
+check(!!key && b2.host && !b2.host.k, 'the first host gets a claim key; others do not');
 a.ws.close(); await sleep(600);
-check(b2.host && b2.host.you === 1, 'when the host leaves, the next player hosts');
+check(b2.host && b2.host.you === 0 && /reconnecting/.test(b2.host.name), `when the host drops, host waits for them (${b2.host && b2.host.name})`);
+const a2 = player('AUG', 'tokaaaaaaaa'); await a2.open(); await sleep(800);
+check(a2.host && a2.host.you === 1 && b2.host.you === 0, 'the host reconnects with their tab and is host again');
+/* the same browser in a new tab (a new token) brings the claim key and takes host back, even as a watch-only tab */
+const a3 = player('', 'tokdddddddd', {watch:1, hk:key}); await a3.open(); await sleep(800);
+check(a3.host && a3.host.you === 1 && a2.host.you === 0, 'a tab with the claim key takes host back');
+a2.ws.close(); a3.ws.close();
 
 console.log(`\n${failed ? failed + ' failed' : 'all passed'}; A received ${(a.bytes / 1024).toFixed(0)} KB in ${((Date.now() - t0) / 1000 + 6).toFixed(0)}+ s`);
 for (const p of [a, b2, w]) p.ws.close();
