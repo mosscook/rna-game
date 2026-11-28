@@ -83,6 +83,7 @@ export class GameRoom extends DurableObject {
     /* host: the client hosting, its tab token (so a refresh keeps it), how long to hold it for a dropped host, and the claim:
        a key given to the room's first host, which takes host back from any tab that later presents it */
     this.hostC = null; this.hostTok = null; this.hostWait = 0; this.claim = null; this.claimTok = null;
+    this.word = null;   /* the room's host word (?host=<word>): the first one used sticks until the room empties */
     this.auto = false; this.autoAt = 0;
     this.toLobby(false);
     this.last = Date.now(); this.acc = 0;
@@ -183,6 +184,13 @@ export class GameRoom extends DurableObject {
     c.tok = tokOf(m.tok);
     /* the room's first host coming back (its key is kept in that browser): host again, whatever tab it is now */
     if (this.claim && typeof m.hk === 'string' && m.hk === this.claim){ this.hostC = c; this.hostTok = c.tok; this.claimTok = c.tok; this.hostWait = 0; }
+    /* the teacher's host word: sets the room's word if it has none, and takes host whenever it matches */
+    const hw = typeof m.hw === 'string' && /^[a-z0-9-]{3,40}$/.test(m.hw) ? m.hw : null;
+    if (hw){
+      if (!this.word) this.word = hw;
+      if (hw === this.word){ this.hostC = c; this.hostTok = c.tok; this.hostWait = 0; }
+      else this.send(c, {t:'hw', ok:0});
+    }
     if (m.watch){
       /* watch only: no strand, no seat taken from bots */
       if ([...this.clients].filter(o => o.watcher).length >= MAX_WATCHERS){ if (this.hostC === c) this.hostC = null; this.send(c, {t:'full', watch:1}); try { c.ws.close(1000, 'Too many watchers'); } catch(e){} this.clients.delete(c); return; }

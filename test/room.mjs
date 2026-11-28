@@ -130,7 +130,15 @@ check(a2.host && a2.host.you === 1 && b2.host.you === 0, 'the host reconnects wi
 /* the same browser in a new tab (a new token) brings the claim key and takes host back, even as a watch-only tab */
 const a3 = player('', 'tokdddddddd', {watch:1, hk:key}); await a3.open(); await sleep(800);
 check(a3.host && a3.host.you === 1 && a2.host.you === 0, 'a tab with the claim key takes host back');
-a2.ws.close(); a3.ws.close();
+/* ?host=<word>: the first word sets the room's; that word takes host from anyone, a wrong word is turned down */
+const wordTab = player('', 'tokeeeeeeee', {watch:1, hw:'owl-tree'}); await wordTab.open(); await sleep(800);
+check(wordTab.host && wordTab.host.you === 1 && a3.host.you === 0, 'the host word takes host');
+const wrongTab = player('', 'tokffffffff', {watch:1, hw:'sneaky'}); await wrongTab.open(); await sleep(800);
+check(wrongTab.last && wrongTab.last.hw && wrongTab.host.you === 0 && wordTab.host.you === 1, 'a different word is turned down and host stays');
+wordTab.ws.close(); await sleep(300);
+const wordTab2 = player('', 'tokgggggggg', {watch:1, hw:'owl-tree'}); await wordTab2.open(); await sleep(800);
+check(wordTab2.host && wordTab2.host.you === 1, 'the word works again from a new tab, even while host is held for the old one');
+for (const q of [a2, a3, wrongTab, wordTab2]) q.ws.close();
 
 console.log(`\n${failed ? failed + ' failed' : 'all passed'}; A received ${(a.bytes / 1024).toFixed(0)} KB in ${((Date.now() - t0) / 1000 + 6).toFixed(0)}+ s`);
 for (const p of [a, b2, w]) p.ws.close();

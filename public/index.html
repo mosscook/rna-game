@@ -398,6 +398,15 @@ const sim = window.SoupSim.create({MAP, BOTS, stage, minStrands:10, hooks:{
 /* multiplayer: a page at rna.game/<room> joins that room on the server; the home page is single-player against bots */
 const ROOM = (n => n && !['ws', 'r', 'api', 'privacy', 'about', 'index', 'favicon', 'robots', 'version', 'lab', 'names'].includes(n) ? n : null)(
   ((location.pathname.match(/^\/(?:r\/)?([a-z0-9][a-z0-9-]{0,31})\/?$/i) || [])[1] || '').toLowerCase());
+/* ?host=<word>: the teacher's way to take host. The first word used in a room becomes that room's host word, and any tab
+   that brings it is host. The word is kept in this browser for this room and taken out of the address bar at once, so it
+   never shows on the projector */
+{ const q = new URLSearchParams(location.search);
+  if (ROOM && q.has('host')){
+    const w = (q.get('host') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    try { if (w.length >= 3) localStorage.setItem('soup2.hw:/ws/' + ROOM, w); } catch(e){}
+    q.delete('host'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  } }
 /* after a deploy, offer a refresh. The page asks /version which deploy it was loaded from, then checks again
    every few minutes and whenever the tab comes back into view; in a room the server also says on (re)joining. */
 let VERSION = null;

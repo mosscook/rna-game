@@ -99,6 +99,8 @@ function create(o){
         break;
       }
       case 'q': applyQ(m); break;
+      /* the host word this browser brought is not this room's (someone set another first) */
+      case 'hw': try { localStorage.removeItem(hwName()); } catch(e){} hooks.status("That host word doesn't match this room's. Ask whoever set it, or use a new room name."); break;
       case 'g': for (const id of m.F || []) dropMirror(F, id); break;   /* fragments that no longer exist anywhere */
       case 's': onSnap(m); break;
       case 'a': mini = m.A; for (const [id, x, y] of m.A){ const mm = P.get(id); if (mm){ mm.mx = x; mm.my = y; } } break;
@@ -247,13 +249,14 @@ function create(o){
 
   /* ---------- connection ---------- */
   const hkName = () => 'soup2.hk:' + String(url).replace(/^wss?:\/\/[^/]+/, '');
+  const hwName = () => 'soup2.hw:' + String(url).replace(/^wss?:\/\/[^/]+/, '');
   function connect(u, nm, opt){
     url = u; name = nm; closedByUs = false; if (opt) watchOnly = !!opt.watch;
     hooks.status('Connecting…');
     ws = new WebSocket(url);
     ws.onopen = () => {
-      let hk = null; try { hk = localStorage.getItem(hkName()); } catch(e){}
-      const j = watchOnly ? {t:'j', watch:1, tok} : {t:'j', name, tok}; if (hk) j.hk = hk;
+      let hk = null, hw = null; try { hk = localStorage.getItem(hkName()); hw = localStorage.getItem(hwName()); } catch(e){}
+      const j = watchOnly ? {t:'j', watch:1, tok} : {t:'j', name, tok}; if (hk) j.hk = hk; if (hw) j.hw = hw;
       ws.send(JSON.stringify(j)); hooks.status('');
     };
     ws.onmessage = onMessage;
