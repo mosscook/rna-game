@@ -481,7 +481,12 @@ function create(opts){
           p.iceT = (p.iceT || 0) + 0.5;
           if (p.iceT >= mends){
             const d = p.s.functions.find(f => f.damaged);
-            if (d){ p.iceT = 0; p.s.mendAt(d.start); dirty(p); tell(p, `The cold of the ice vein let your ${d.fn} mend.`); }
+            if (d){
+              /* frost blooms over the mended structure */
+              const nm = p.s.nodes[Math.round((d.start + d.end) / 2)] || p.s.head;
+              hooks.fx({x:nm.x, y:nm.y, col:'ice', r:46, dur:1.3, kind:'frost'});
+              p.iceT = 0; p.s.mendAt(d.start); dirty(p); tell(p, `The cold of the ice vein let your ${d.fn} mend.`);
+            }
           }
         } else p.iceT = 0;
       }
