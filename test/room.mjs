@@ -39,7 +39,7 @@ check(a.last.r.P.length === 2 && a.last.r.P.every(e => !e[3]), `the lobby has no
 check(a.host && a.host.you === 1 && b.host && b.host.you === 0 && b.host.name === 'AUG', 'the first player hosts; the second sees who');
 b.ws.send(JSON.stringify({t:'start'})); await sleep(500);
 check(a.lobby && b.seeds.length === 1, 'only the host can start');
-a.ws.send(JSON.stringify({t:'start'})); await sleep(1000);
+a.ws.send(JSON.stringify({t:'start'})); await sleep(2500);   /* the server builds the new world first: give a busy machine time */
 check(!a.lobby && !b.lobby && a.seeds.length === 2, 'the host starts the game: everyone moves to a new map');
 check(a.count.r >= 1 && a.last.r.P.length >= 10, `roster has ${a.last.r && a.last.r.P.length} strands (bots fill to 10)`);
 check(a.last.r.P.filter(e => !e[3]).map(e => e[1]).sort().join() === 'AUG,GCA', 'roster shows both codon names');

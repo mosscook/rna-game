@@ -115,7 +115,7 @@ The world's places reuse the classic map's ground types:
 | Highlands | tidal flats in the shallows (slow at low tide), ridge walls |
 | Volcanic island | UV shallows near the top, clay lower down |
 | Chimneys | nursery pockets and pores; each chimney is a tall ring up to the highest swimmable layer (just under a wall) around a hollow vent that goes all the way down, and each vent is a black smoker |
-| Ice | slush (cold, slow, shelter) between ice walls; only the higher ice (elevation 0.62 and up, `MEND_E` in `map.js`) is brine that mends damage, so mending means a trip deep in |
+| Ice | slush (cold, slow, shelter) between ice walls; only the higher ice (elevation 0.62 and up, `MEND_E` in `map.js`) is brine that mends damage, so mending means a trip deep in. While a damaged strand is in the mending ice, frost crystals creep over its damaged structures, thicker as the mend nears; when one mends, frost blooms over it |
 | Big volcanoes | hot springs in the caldera, with a geyser |
 | Bigger streams | currents toward deep water |
 
@@ -243,7 +243,7 @@ Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move
   - `map.js` builds the map from the regions and runs its moving hazards. `bots.js` runs the bot players, and `net.js` is the multiplayer client.
   - `sfx.js` makes and plays the sound effects (see Sound). The server does not load it.
 - **`src/worker.js`**: serves the page and sends each room's WebSocket (`/ws/<room>`) to that room's Durable Object.
-- **`src/room.js`**: one Durable Object per room name. It runs `sim.js` for everyone in the room at 30 steps a second and sends each player only what is near them. A room starts in the lobby; the host starts each round (5 minutes of play, then 15 seconds of results, then back to the lobby). Bots keep at least 10 strands in a room, and each room holds up to 12 players. If a player drops out, their strand waits 30 seconds so a refreshed tab gets it back. Once a room is empty for 30 seconds it stops and costs nothing.
+- **`src/room.js`**: one Durable Object per room name. It runs `sim.js` for everyone in the room at 30 steps a second and sends each player only what is near them. A room starts in the lobby; the host starts each round (10 minutes of play, then 15 seconds of results, then back to the lobby). Bots keep at least 10 strands in a room, and each room holds up to 12 players. If a player drops out, their strand waits 30 seconds so a refreshed tab gets it back. Once a room is empty for 30 seconds it stops and costs nothing.
 - **`src/game.js` and `src/dom-shim.js`**: let the browser files run on the server, where nothing is drawn.
 
 You can change the room settings in the constants at the top of `src/room.js`.

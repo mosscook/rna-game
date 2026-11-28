@@ -134,7 +134,7 @@ function create(o){
       for (const id of del) N.delete(id);
       nucs = [...N.values()];
     }
-    for (const [x, y, col, r, dur, flash] of m.X || []) hooks.fx({x, y, col, r, dur, flash:!!flash});
+    for (const [x, y, col, r, dur, flash] of m.X || []) hooks.fx({x, y, col, r, dur, flash:flash === 1, kind:flash === 2 ? 'frost' : undefined});
     /* strands that left your view: hide them until they come back */
     for (const mm of P.values()) if (mm.last != null && mm.last < st - 0.4 && mm.id !== meId){ mm.shown = false; mm.alive = false; }
     /* fragments the server stopped sending (taken in by a Joiner, burst, or out of view): hide them at once, not just

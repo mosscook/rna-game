@@ -644,7 +644,7 @@ const HOW = `<details><summary>How to play, in 20 seconds</summary><ol class="st
     <li>Point, drag or use the arrow keys to swim. Your head collects the letters it touches.</li>
     <li>Open Recipes and pick one. Collect its letters in order, then Fold.</li>
     <li>Wrong letter? Drop it before you fold.</li>
-    <li>Each new kind of segment scores 3. The most complex strand after five minutes wins.</li>
+    <li>Each new kind of segment scores 3. The most complex strand after ten minutes wins.</li>
     <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers.</li></ol></details>`;
 function modeButtons(play, watchText, learnText){
   return `<div class="modes">
@@ -664,8 +664,8 @@ function showStart(){
     $('mWatch').addEventListener('click', watchRoom);
     $('mLearn').addEventListener('click', () => { location.href = '/?learn=' + ROOM; });
   } else {
-    $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in five minutes.</p>
-      ${modeButtons('A five-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
+    $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in ten minutes.</p>
+      ${modeButtons('A ten-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
       <form class="room" id="roomForm"><label for="roomName">Play together:</label><span class="host">${location.host}/</span><input id="roomName" placeholder="period3" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Room name"><button class="btn" type="submit">Join room</button></form>
       ${HOW}
       <p class="fine">The RNA world is a leading hypothesis, not settled fact. Base pairing, ribozymes and magnesium are real; swimming and the exact shapes are invented for the game.</p>`;
@@ -838,7 +838,7 @@ function finishLesson(){
   const room = LEARN_ROOM;
   $('sheet').innerHTML = `<h2>You're ready</h2>
     <ol class="steps">
-      <li>Your score is your strand's complexity: each new kind of segment scores 3, a repeat 1. The most complex strand after five minutes wins.</li>
+      <li>Your score is your strand's complexity: each new kind of segment scores 3, a repeat 1. The most complex strand after ten minutes wins.</li>
       <li>Seven kinds to build. Recipes says what each one does: a Membrane shields the segments beside it, a Joiner takes in drifting fragments, a Repairer mends damage.</li>
       <li>Others can cut you too. Bots each have a personality; press T to see what they are thinking.</li>
       <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers. Explore.</li>
@@ -1081,6 +1081,48 @@ function drawBases(){
   }
   ctx.restore();
 }
+/* ---------- ice mending ----------
+   While a strand with damage sits in the cold, high ice (ground that mends), frost creeps over its damaged structures:
+   small crystals twinkle on them, thicker as the mend nears (single player knows how near; in a room it just twinkles).
+   When a structure mends, frost blooms over it: six branching arms grow out and melt away, with a ring of sparkle */
+const ICE_COL = '#d8f3ff';
+function crystal(c, x, y, r, a, branch){
+  for (let k = 0; k < 6; k++){
+    const ang = a + k * Math.PI / 3, ex = x + Math.cos(ang) * r, ey = y + Math.sin(ang) * r;
+    c.moveTo(x, y); c.lineTo(ex, ey);
+    if (branch){ const bx = x + Math.cos(ang) * r * 0.55, by = y + Math.sin(ang) * r * 0.55, br = r * 0.32;
+      c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang + 0.7) * br, by + Math.sin(ang + 0.7) * br);
+      c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang - 0.7) * br, by + Math.sin(ang - 0.7) * br); }
+  }
+}
+function drawFrost(e, k){
+  const grow = Math.min(1, k * 2.2), fade = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55, r = e.r * (0.35 + 0.65 * grow);
+  tx.save(); tx.strokeStyle = ICE_COL; tx.lineCap = 'round';
+  tx.globalAlpha = 0.85 * fade; tx.lineWidth = 1.6; tx.beginPath(); crystal(tx, e.x, e.y, r, e.x * 0.01, true); tx.stroke();
+  tx.globalAlpha = 0.5 * fade; tx.lineWidth = 1; tx.beginPath(); crystal(tx, e.x, e.y, r * 0.55, e.x * 0.01 + Math.PI / 6, false); tx.stroke();
+  /* sparkle on a ring */
+  tx.fillStyle = ICE_COL;
+  for (let s2 = 0; s2 < 10; s2++){ const a = s2 * 0.628 + e.y * 0.01, rr = r * (1.05 + 0.25 * Math.sin(s2 * 3.1)), tw = 0.5 + 0.5 * Math.sin(k * 20 + s2 * 2);
+    tx.globalAlpha = fade * tw * 0.9; tx.beginPath(); tx.arc(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, 1.3, 0, TAU); tx.fill(); }
+  tx.restore();
+}
+function drawIceMending(t){
+  tx.save(); tx.strokeStyle = ICE_COL; tx.lineCap = 'round'; tx.lineWidth = 1;
+  for (const p of L.players){
+    if (!p.alive || !p.s.visible) continue;
+    const h = p.s.head, cell = MAP.cellAt(h.x, h.y); if (!cell || !cell.mends) continue;
+    const dmg = p.s.functions.filter(f => f.damaged); if (!dmg.length) continue;
+    /* how near the mend is: single player knows; a room page just shows the frost */
+    const near = !net && p.iceT != null ? Math.min(1, p.iceT / cell.mends) : 0.5;
+    for (const f of dmg) for (let i = f.start; i <= f.end; i += 2){
+      const n = p.s.nodes[i]; if (!n) continue;
+      const tw = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.9), a = (0.15 + 0.6 * near) * tw;
+      if (a < 0.05) continue;
+      tx.globalAlpha = a; tx.beginPath(); crystal(tx, n.x + Math.sin(i * 2.3) * 6, n.y + Math.cos(i * 1.7) * 6, 2.5 + 3 * near, i, near > 0.6); tx.stroke();
+    }
+  }
+  tx.restore();
+}
 function draw(t){
   scale = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
@@ -1151,8 +1193,10 @@ function draw(t){
     const h = f.s.head; if (!seen(h.x, h.y, 200)) continue;
     label(tx, f.owner === 0 ? 'your lost piece' : 'fragment', h.x, h.y - 16, T.muted, 12);
   }
+  drawIceMending(t);
   for (const e of fx){
     const k = e.t / e.dur;
+    if (e.kind === 'frost'){ drawFrost(e, k); continue; }
     tx.globalAlpha = (1 - k) * (e.flash ? 0.55 : 0.8);
     tx.beginPath(); tx.arc(e.x, e.y, e.flash ? e.r : e.r * (0.3 + k), 0, TAU);
     if (e.flash){ tx.fillStyle = T[e.col]; tx.fill(); } else { tx.lineWidth = 3; tx.strokeStyle = T[e.col] || T.stain; tx.stroke(); }
