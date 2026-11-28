@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interface lab · RNA game</title>
+<!-- the same files the game loads: everything below is shown with the real interface styles -->
+<link rel="stylesheet" href="../ui/tokens.css">
+<link rel="stylesheet" href="../ui/components.css">
+<link rel="stylesheet" href="../ui/game.css">
+<script src="../ui/ui.js"></script>
+<style>
+  /* the lab's own layout. The pieces in the scenes use only ui/ classes, copied from the game's markup. */
+  html,body{-webkit-user-select:auto;user-select:auto;touch-action:auto}
+  body{overflow:hidden}
+  .lab{display:grid;grid-template-columns:340px minmax(0,1fr);height:100vh}
+  .knobs{margin:10px 0 10px 10px;max-height:calc(100vh - 20px);overflow-y:auto;align-self:start}
+  .knobs header{display:grid;gap:4px;margin-bottom:2px}
+  .knobs header b{font:800 var(--fs-lg)/1.2 var(--font-display);color:var(--ink)}
+  .knobs header a{color:var(--stain)}
+  .gallery{overflow-y:auto;padding:12px 20px 80px;display:grid;gap:26px;align-content:start}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--fs-sm);color:var(--muted)}
+  .bar .btn{height:var(--ctl-xs);padding:0 9px;font-size:var(--fs-xs)}
+  .bar .sep{width:12px}
+  section > h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 8px;font:700 var(--fs-sm)/1.2 var(--font-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  section > h2 small{font:400 var(--fs-xs)/1.3 var(--font-mono);text-transform:none;letter-spacing:0}
+  /* a scene: a small copy of the game screen; .pond is fixed in the game, here it sits in the page */
+  .scene.pond{position:relative;inset:auto;border-radius:12px;border:1px solid var(--line)}
+  /* the soup behind the scenes: a few backdrops, to check text over busy, bright and dark ground */
+  .soup{background:
+      repeating-radial-gradient(ellipse at 24% 38%,transparent 0 26px,rgb(190 190 70/.13) 26px 27px),
+      repeating-radial-gradient(ellipse at 80% 72%,transparent 0 22px,rgb(220 120 80/.12) 22px 23px),
+      radial-gradient(ellipse 42% 58% at 24% 38%,rgb(78 78 12/.6),transparent 72%),
+      radial-gradient(ellipse 36% 44% at 80% 72%,rgb(96 40 22/.5),transparent 72%),
+      radial-gradient(ellipse 30% 30% at 60% 20%,rgb(20 60 90/.45),transparent 72%),var(--pond)}
+  body.bright .soup{background:
+      repeating-radial-gradient(ellipse at 30% 40%,transparent 0 18px,rgb(255 255 255/.18) 18px 19px),
+      radial-gradient(ellipse 60% 70% at 30% 40%,#c9c25a,transparent 75%),radial-gradient(ellipse 50% 60% at 80% 70%,#e0875a,transparent 75%),#7aa5c9}
+  body.dark .soup{background:var(--pond)}
+  .soup .letter{position:absolute;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 12px/1 var(--font-mono);color:var(--pond);background:var(--c)}
+  .mini{position:absolute;right:var(--gap-edge);bottom:var(--gap-edge);width:170px;height:110px;border:1px solid var(--edge);background:rgb(0 0 0/.35)}
+  /* pieces laid out flat, each with its class name under it */
+  .pieces{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:flex-end;padding:18px;border-radius:12px;border:1px solid var(--line)}
+  .pc{display:grid;gap:6px;justify-items:start}
+  .pc > code{font:var(--fs-2xs)/1.2 var(--font-mono);color:var(--muted)}
+  .pc .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .static{position:static!important;transform:none!important}
+  /* token reference */
+  .tokens{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .tok{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:8px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font:var(--fs-xs)/1.3 var(--font-mono);color:var(--muted)}
+  .tok .sw{grid-row:span 2;width:34px;height:34px;border-radius:6px;border:1px solid var(--line)}
+  .tok b{color:var(--ink);font-weight:700}
+  .types{display:grid;gap:6px;padding:12px;border-radius:8px;background:var(--surface);border:1px solid var(--line)}
+  .types div{display:flex;gap:14px;align-items:baseline}
+  .types code{width:150px;flex:none;font:var(--fs-xs) var(--font-mono);color:var(--muted)}
+  .shapes{display:flex;flex-wrap:wrap;gap:14px}
+  .shapes > div{display:grid;justify-items:center;gap:6px;font:var(--fs-2xs)/1.2 var(--font-mono);color:var(--muted);text-align:center}
+  .shapes i{display:block;width:64px;height:40px;background:var(--surface);border:var(--line-w) solid var(--stain)}
+  .labtoast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10}
+  @media (max-width:820px){ .lab{grid-template-columns:1fr;height:auto} body{overflow:auto} .knobs{max-height:none;margin:10px} .gallery{overflow:visible} }
+</style>
+</head>
+<body>
+<div class="lab">
+  <aside class="tool knobs" aria-label="Interface knobs">
+    <header>
+      <b>Interface lab</b>
+      <span class="note">Every piece of the game's interface, drawn with the real styles in <code>ui/</code>. The knobs change
+        <code>ui/tokens.css</code> values on this device only, here and in the game. <a href="../?dev">Open the game</a>.</span>
+      <span class="note">To make a change everyone's: <b>Copy as CSS</b>, then paste into <code>ui/tokens.css</code> (or hand it to Claude).</span>
+    </header>
+    <div id="knobs"></div>
+  </aside>
+
+  <main class="gallery">
+    <div class="bar" role="group" aria-label="Lab view">
+      Backdrop
+      <button class="btn" type="button" data-bg="" aria-pressed="true">Soup</button>
+      <button class="btn" type="button" data-bg="bright" aria-pressed="false">Bright</button>
+      <button class="btn" type="button" data-bg="dark" aria-pressed="false">Dark</button>
+      <span class="sep"></span>
+      Theme
+      <button class="btn" type="button" data-theme-set="dark" aria-pressed="true">Dark</button>
+      <button class="btn" type="button" data-theme-set="light" aria-pressed="false">Light (unused)</button>
+    </div>
+
+    <!-- ===== playing ===== -->
+    <section>
+      <h2>Playing <small>.hud · .trk · .acts · .toast</small></h2>
+      <div class="scene pond soup" style="height:340px">
+        <span class="letter" style="--c:var(--base-g);left:46%;top:44%">G</span>
+        <span class="letter" style="--c:var(--base-a);left:62%;top:30%">A</span>
+        <span class="letter" style="--c:var(--base-u);left:30%;top:62%">U</span>
+        <div class="hud float"><b id="time">7:42</b><span class="sc"><b id="score">9</b><small>complexity</small></span><span id="rank">2nd</span><span id="zone">Tide-pool lagoon</span></div>
+        <button class="trk float" type="button"><span class="hd"><span>Cleaver</span><span class="nx bG">next <b>G</b></span><span class="meta">4/10</span></span><span class="row"><span class="slots"><span class="sl done bA">A</span><span class="sl done bG">G</span><span class="sl bC gap done">C</span><span class="sl bU done miss">A</span><span class="sl bG next">G</span><span class="sl bC">C</span><span class="sl bU">U</span><span class="sl bG">G</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="off">A wrong letter: Drop it, or fold anyway</span></button>
+        <div class="acts" role="toolbar" aria-label="Actions">
+          <button class="btn float go pulse" type="button">Fold<kbd>Space</kbd></button>
+          <button class="btn float" type="button">Drop<kbd>X</kbd></button>
+          <button class="btn float" type="button" aria-pressed="false">Watch<kbd>V</kbd></button>
+          <button class="btn sm float" type="button" aria-pressed="false">Lo</button>
+          <button class="btn sm float" type="button" aria-pressed="true">&#9711;</button>
+          <button class="btn sm float" type="button" aria-pressed="false">&#10073;&#10073;</button>
+          <button class="btn sm snd float" type="button" aria-pressed="false">&#9834;</button>
+        </div>
+        <p class="toast on">The tide-pool lagoon. Calm, shallow water where letters gather.</p>
+        <div class="mini"></div>
+      </div>
+    </section>
+
+    <!-- ===== recipes open ===== -->
+    <section>
+      <h2>Recipes open <small>.panel · .rec · .slots · .seg · .board</small></h2>
+      <div class="scene pond soup" style="height:560px">
+        <aside class="panel float" aria-label="Recipes, your strand and scores" style="bottom:var(--gap-edge)">
+          <div class="ph"><h2>Recipes</h2><button class="x" type="button" aria-label="Close">&times;</button></div>
+          <ul class="recipes">
+            <li><button type="button" class="rec" aria-pressed="false"><span class="hd"><span class="nm">Mover <span class="key">10</span></span><span class="slots"><span class="sl any next">1</span><span class="sl any">2</span><span class="sl bU gap">U</span><span class="sl bU">U</span><span class="sl bA">A</span><span class="sl bA">A</span><span class="sl bU">U</span><span class="sl bU">U</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="does">Swim faster and turn tighter. Its two blades spin like a turbine.</span></button></li>
+            <li><button type="button" class="rec" aria-pressed="true"><span class="hd"><span class="nm">Cleaver <span class="key">10</span></span><span class="slots"><span class="sl done bA">A</span><span class="sl done bG">G</span><span class="sl bC gap done">C</span><span class="sl bU done miss">A</span><span class="sl bG next">G</span><span class="sl bC">C</span><span class="sl bU">U</span><span class="sl bG">G</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="does">Its two spikes damage what they touch on rival strands, then cut damaged structures off. Everything behind the cut floats free.</span></button></li>
+            <li><button type="button" class="rec ready" aria-pressed="false"><span class="hd"><span class="nm">Self-cutter <span class="key">7</span></span><span class="slots"><span class="sl done bG">G</span><span class="sl done bC">C</span><span class="sl bU gap done">U</span><span class="sl bA done">A</span><span class="sl bG done">G</span><span class="sl any gap done bC">C</span><span class="sl any done bG">G</span></span></span><span class="does">Ready to fold. One use: leaves as a ring, cuts off the structure ahead of it.</span></button></li>
+          </ul>
+          <div class="ph"><h2>Your strand</h2><span class="meta">24/240</span></div>
+          <div class="mine"><span class="seg core">Core</span><span class="seg">Mover</span><span class="seg">Cleaver<span class="st">resting</span></span><span class="seg dmg">Membrane</span><span class="seg weak">Detector</span><span class="seg lucky">Repairer</span></div>
+          <div class="ph"><h2>Scores</h2></div>
+          <ol class="board"><li class="me"><span class="dot" style="--c:var(--stain)"></span><span>You</span><span class="n">9</span></li><li><span class="dot" style="--c:var(--p1)"></span><span>Scout</span><span class="n">11</span></li><li><span class="dot" style="--c:var(--p2)"></span><span>Feud</span><span class="n">7</span></li><li><span class="dot" style="--c:var(--p3)"></span><span>Gull</span><span class="n">4</span></li></ol>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===== start ===== -->
+    <section>
+      <h2>Start <small>.overlay · .sheet.start · .mode · .room · .steps</small></h2>
+      <div class="scene pond soup" style="height:600px">
+        <div class="overlay"><div class="logo"><div class="logoWord">GAME</div></div><div class="sheet start">
+          <p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in ten minutes.</p>
+          <div class="modes">
+            <button class="mode go" type="button"><b>Play</b><small>A ten-minute round against nine bots</small></button>
+            <button class="mode" type="button"><b>Spectate</b><small>Watch the bots build, and see what they are thinking</small></button>
+            <button class="mode" type="button"><b>Learn<span class="tag">New? Start here</span></b><small>About two minutes, one step at a time</small></button>
+          </div>
+          <form class="room" onsubmit="return false"><label for="labRoom">Play together:</label><span class="host">rna.game/</span><input id="labRoom" placeholder="period3" maxlength="32" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Join room</button></form>
+          <details open><summary>How to play, in 20 seconds</summary><ol class="steps">
+            <li>Point, drag or use the arrow keys to swim. Your head collects the letters it touches.</li>
+            <li>Open Recipes and pick one. Collect its letters in order, then Fold.</li>
+            <li>Wrong letter? Drop it before you fold.</li></ol></details>
+          <p class="fine">The RNA world is a leading hypothesis, not settled fact.</p>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- ===== join and end ===== -->
+    <section>
+      <h2>Join a room, end of round <small>.codon · .cd · .rank · .brk</small></h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px">
+        <div class="scene pond soup" style="height:460px">
+          <div class="overlay"><div class="sheet">
+            <h2>Room period3</h2>
+            <p>Pick your name: a three-letter codon.</p>
+            <div class="codon" role="group" aria-label="Codon name"><button type="button" class="cd bA">A</button><button type="button" class="cd bU">U</button><button type="button" class="cd bG">G</button><button type="button" class="cd dice" aria-label="Random codon">&#8635;</button></div>
+            <p class="fine">3 names are taken here; AUG is free.</p>
+            <button class="btn go" type="button">Join</button>
+            <button class="alt" type="button">Back</button>
+          </div></div>
+        </div>
+        <div class="scene pond soup" style="height:460px">
+          <div class="overlay"><div class="sheet">
+            <h2>Most complex strand in the soup</h2>
+            <ol class="rank"><li class="me"><span class="dot" style="--c:var(--stain)"></span><span>You</span><span>14</span></li><li><span class="dot" style="--c:var(--p1)"></span><span>Snapper<small class="style">steals and scavenges, plays safe</small></span><span>11</span></li><li><span class="dot" style="--c:var(--p2)"></span><span>Hoarder<small class="style">collects hard, hunts rivals</small></span><span>9</span></li></ol>
+            <div class="brk"><h3>Your points</h3><div class="mine"><span class="seg">Mover +3</span><span class="seg">Cleaver +3</span><span class="seg lucky">Repairer +4</span></div><p class="fine">A new kind scores 3, a repeat 1.</p></div>
+            <button class="btn go" type="button">Play again</button>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== bars ===== -->
+    <section>
+      <h2>Rooms, Learn and watching <small>.lobbybar · .coach · .watch · .newver</small></h2>
+      <div class="scene pond soup" style="height:300px">
+        <div class="lobbybar float" role="status" style="top:var(--gap-edge)"><span><b>4 here</b> · you are the host</span><label class="auto"><input type="checkbox" checked> Auto-start next rounds</label><button class="btn go" type="button">Start game</button></div>
+        <div class="coach float" role="status" style="top:62px"><span class="n">2/5</span><div><b>Pick a recipe</b><p>Open Recipes and pick Cleaver. Letters start drifting in.</p><p class="note">Recipes list every segment you can fold.</p><p class="tip">That letter breaks your Cleaver: Drop it with X.</p></div><button class="alt" type="button">Skip</button></div>
+        <button class="newver" type="button" style="top:auto;bottom:70px">New version ready. Refresh</button>
+        <div class="watch float" role="group" aria-label="Spectating"><button class="btn sm" type="button" aria-label="Previous strand">&#9664;</button><span class="who"><b>Scout · 11 · 1st</b><small>needs G for a Joiner · roams the map, collects hard</small></span><button class="btn sm" type="button" aria-label="Next strand">&#9654;</button><button class="btn" type="button" aria-pressed="true">Tour</button><button class="btn sm" type="button" aria-label="Stop watching">&times;</button></div>
+      </div>
+    </section>
+
+    <!-- ===== pieces ===== -->
+    <section>
+      <h2>Pieces <small>components.css and the game's small pieces, every state</small></h2>
+      <div class="pieces soup">
+        <div class="pc"><div class="row"><button class="btn" type="button">Button</button><button class="btn" type="button">With key<kbd>R</kbd></button><button class="btn sm" type="button">Lo</button></div><code>.btn · .btn.sm · kbd</code></div>
+        <div class="pc"><div class="row"><button class="btn" type="button" aria-pressed="true">Chosen</button><button class="btn go" type="button">Main action</button><button class="btn go pulse" type="button">Calling</button></div><code>[aria-pressed=true] · .go · .go.pulse</code></div>
+        <div class="pc"><div class="row"><button class="btn float" type="button">Over the soup</button><button class="btn sm snd float" type="button" aria-pressed="false">&#9834;</button><button class="btn sm snd float" type="button" aria-pressed="true">&#9834;</button></div><code>.btn.float · .snd off / on</code></div>
+        <div class="pc"><div class="row"><button class="x" type="button" aria-label="Close">&times;</button><button class="alt" type="button">Quiet link</button><span class="tag">Tag</span><span class="meta">0/10 · 24 ms</span></div><code>.x · .alt · .tag · .meta</code></div>
+        <div class="pc"><div class="row"><span class="dot" style="--c:var(--stain)"></span><span class="dot" style="--c:var(--p1)"></span><span class="dot" style="--c:var(--p2)"></span><span class="dot" style="--c:var(--p3)"></span><span class="dot" style="--c:var(--p4)"></span><span class="dot" style="--c:var(--p5)"></span></div><code>.dot (--c)</code></div>
+        <div class="pc"><div class="row"><span class="chip bA">A</span><span class="chip bU">U</span><span class="chip bG">G</span><span class="chip bC">C</span></div><code>.chip.bA … .bC</code></div>
+        <div class="pc"><div class="row slots"><span class="sl bA">A</span><span class="sl done bU">U</span><span class="sl next bG">G</span><span class="sl done miss bC">C</span><span class="sl any">1</span><span class="sl any next">2</span><span class="sl gap bA">A</span></div><code>.sl · .done · .next · .miss · .any · .gap</code></div>
+        <div class="pc"><div class="row mine"><span class="seg core">Core</span><span class="seg">Mover</span><span class="seg">Cleaver<span class="st">resting</span></span><span class="seg dmg">Damaged</span><span class="seg weak">Weak</span><span class="seg lucky">Lucky</span></div><code>.seg · .core · .dmg · .weak · .lucky · .st</code></div>
+        <div class="pc"><button class="trk float ready static" type="button"><span class="hd"><span>Mover</span><span class="go">Fold now</span><span class="meta">10/10</span></span><span class="row"><span class="slots"><span class="sl done bG">G</span><span class="sl done bC">C</span><span class="sl gap done bU">U</span><span class="sl done bU">U</span><span class="sl done bA">A</span><span class="sl done bA">A</span><span class="sl done bU">U</span><span class="sl done bU">U</span><span class="sl gap done bG">G</span><span class="sl done bC">C</span></span></span></button><code>.trk.ready</code></div>
+        <div class="pc"><div class="modes" style="width:260px"><button class="mode" type="button"><b>Choice</b><small>A start-screen choice</small></button></div><code>.mode</code></div>
+      </div>
+    </section>
+
+    <!-- ===== tool panel ===== -->
+    <section>
+      <h2>Tool panel <small>.tool: the ?dev panel and the labs</small></h2>
+      <div class="pieces soup" style="align-items:flex-start">
+        <div class="tool" style="width:320px">
+          <pre><b>60</b> fps · step <b>1.10</b> ms · draw <b>7.4</b> ms
+10/10 strands · 277 letters · 4 fragments</pre>
+          <div class="row"><button class="btn" type="button">Copy all settings</button><button class="btn" type="button">Paste settings</button></div>
+          <details class="sec" open><summary>Map look</summary><div class="body">
+            <div class="row"><button class="btn" type="button" aria-pressed="false">Filled</button><button class="btn" type="button" aria-pressed="true">Lines</button><span class="note">editing this look</span></div>
+            <label class="lk"><span>Fill</span><input type="range" min="0" max="1" step="0.05" value="0.5"><output>0.50</output></label>
+            <label class="lk"><span>Outline</span><input type="range" min="0" max="1" step="0.05" value="0.9"><output>0.90</output></label>
+            <h3>Colours</h3>
+            <div class="cols"><label><input type="color" value="#666100">lagoon</label><label><input type="color" value="#93e3fd">ice</label></div>
+          </div></details>
+          <details class="sec" open><summary>Segments</summary><div class="body">
+            <div class="tuneHead">What it does</div>
+            <label class="lk tk changed"><span>Strike reach (changed)</span><input type="range" min="0" max="60" value="38"><output>38</output><button type="button" aria-label="Back to the shipped value">↺</button></label>
+            <label class="lk tk"><span>Rest after a cut</span><input type="range" min="0" max="20" value="10"><output>10</output><button type="button" aria-label="Back to the shipped value">↺</button></label>
+            <div class="sx"><button class="btn" type="button" aria-label="Play">&#9654;</button><label class="lk tk"><span>Fold chime</span><input type="range" min="0" max="1" step="0.01" value="0.6"><output>0.60</output><button type="button">↺</button></label></div>
+          </div></details>
+          <details class="sec" open><summary>Reference</summary><div class="body">
+            <div class="legend"><span style="--c:hsl(0 75% 55%)">lagoon</span><span style="--c:hsl(137 75% 55%)">flats</span><span style="--c:hsl(275 75% 55%)">ridge</span><span style="--c:hsl(52 75% 55%)">ice</span></div>
+          </div></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== tokens ===== -->
+    <section>
+      <h2>Tokens <small>ui/tokens.css, as they are now (knobs included)</small></h2>
+      <div class="tokens" id="colours"></div>
+      <div style="height:12px"></div>
+      <div class="types" id="types"></div>
+      <div style="height:12px"></div>
+      <div class="shapes" id="shapes"></div>
+    </section>
+  </main>
+</div>
+<p class="toast labtoast" id="toast"></p>
+
+<script>
+/* the lab: wires the shared knob panel (ui/ui.js), the view buttons, and the live token reference */
+const $ = id => document.getElementById(id);
+function say(text){ const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => t.classList.remove('on'), 3600); }
+const knobs = window.SoupUI.wire($('knobs'), {say});
+
+const COLOURS = [['--ink', 'text'], ['--muted', 'quiet text'], ['--surface', 'panels'], ['--field', 'wells'], ['--line', 'outlines'],
+  ['--stain', 'accent'], ['--stain-soft', 'accent, soft'], ['--warn', 'warning'], ['--glass', 'floating panel (derived)'], ['--edge', 'floating outline (derived)'],
+  ['--pond', 'the soup (world)'], ['--base-a', 'letter A'], ['--base-u', 'letter U'], ['--base-g', 'letter G'], ['--base-c', 'letter C']];
+const TYPES = ['--fs-4xl', '--fs-3xl', '--fs-2xl', '--fs-xl', '--fs-lg', '--fs-md', '--fs-sm', '--fs-xs', '--fs-2xs'];
+const SHAPES = [['--r-pill', 'pill'], ['--r-lg', 'lg'], ['--r-md', 'md'], ['--r-sm', 'sm'], ['--r-xs', 'xs'], ['--r-2xs', '2xs']];
+function tokens(){
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  $('colours').innerHTML = COLOURS.map(([n, what]) => `<div class="tok"><span class="sw" style="background:var(${n})"></span><b>${n}</b><span>${what} · ${v(n)}</span></div>`).join('');
+  $('types').innerHTML = TYPES.map(n => `<div><code>${n} · ${v(n)}</code><span style="font:700 var(${n})/1.2 var(--font-display);color:var(--ink)">Fold the Cleaver</span><span style="font-size:var(${n})">letters drift in</span></div>`).join('');
+  $('shapes').innerHTML = SHAPES.map(([n, what]) => `<div><i style="border-radius:var(${n})"></i>${n}</div>`).join('')
+    + `<div><i style="border-radius:var(--r-md);box-shadow:var(--shadow-float);border-color:var(--edge)"></i>--shadow-float</div>`
+    + `<div><i style="border-radius:var(--r-md);box-shadow:var(--shadow-sheet);border-color:var(--line)"></i>--shadow-sheet</div>`
+    + `<div><i style="border-radius:var(--r-md);box-shadow:var(--shadow-pop);border-color:var(--line)"></i>--shadow-pop</div>`
+    + `<div><i style="height:var(--ctl);border-radius:var(--r-pill)"></i>--ctl ${v('--ctl')}</div><div><i style="height:var(--ctl-sm);border-radius:var(--r-pill)"></i>--ctl-sm ${v('--ctl-sm')}</div><div><i style="height:var(--ctl-xs);border-radius:var(--r-pill)"></i>--ctl-xs ${v('--ctl-xs')}</div>`;
+}
+tokens(); window.SoupUI.onChange(tokens);
+
+document.querySelector('.bar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.bg != null){ document.body.classList.remove('bright', 'dark'); if (b.dataset.bg) document.body.classList.add(b.dataset.bg);
+    for (const x of document.querySelectorAll('[data-bg]')) x.setAttribute('aria-pressed', x === b); }
+  if (b.dataset.themeSet){ document.documentElement.dataset.theme = b.dataset.themeSet; for (const x of document.querySelectorAll('[data-theme-set]')) x.setAttribute('aria-pressed', x === b);
+    knobs.render(); tokens(); }
+});
+</script>
+</body>
+</html>
