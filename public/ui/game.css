@@ -90,7 +90,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 /* ---------- start and end screens ---------- */
 /* the start screen's logo: RNA written by three live strands, GAME in plain type beneath */
 .logo{display:grid;justify-items:center;pointer-events:none;user-select:none}
-.logo svg{width:min(300px,78vw,42vh);height:auto;overflow:visible}
+.logo canvas{width:min(300px,78vw,42vh);aspect-ratio:348/176;height:auto}
 .logoWord{font:800 clamp(22px,min(6vw,5vh),36px)/1 var(--font-display);letter-spacing:.42em;margin:-6px 0 6px .42em;color:var(--ink);opacity:.92}
 .sheet.start{gap:8px;padding:14px 16px;max-width:400px}
 .sheet.start h2{font-size:var(--fs-2xl)}
@@ -197,6 +197,18 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .edgeblur{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   -webkit-mask-image:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 60%,#000 92%);mask-image:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 60%,#000 92%)}
 .edgeblur.round{-webkit-mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%);mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%)}
+/* the start menu's backdrop (overlay.menuFx, set while the start card shows): a deeper vignette, film grain and slow
+   motes drifting over the soup behind the card. Cheap: three layers that never repaint, only move */
+.overlay.menuFx{background:radial-gradient(ellipse farthest-corner at 50% 45%,rgb(4 5 10/.35) 30%,rgb(0 0 0/.82) 100%)}
+.overlay .mfx{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none}
+.overlay.menuFx .mfx{display:block}
+.overlay .mfx .gr{position:absolute;inset:-160px;opacity:.08;background-image:var(--grain-url);animation:grain .6s steps(5) infinite}
+.overlay .mfx .mo{position:absolute;inset:-20%;opacity:.55;animation:motes 60s linear infinite;
+  background-image:radial-gradient(circle,rgb(210 240 230/.5) 0 1.5px,transparent 2.5px),radial-gradient(circle,rgb(210 240 230/.35) 0 1px,transparent 2px),radial-gradient(circle,rgb(255 220 180/.3) 0 2px,transparent 3.5px);
+  background-size:180px 160px,110px 130px,290px 260px;background-position:0 0,40px 70px,120px 30px}
+.overlay .mfx .mo.b{opacity:.35;animation-duration:95s;animation-direction:reverse;background-size:240px 210px,150px 170px,330px 300px}
+@keyframes motes{to{transform:translate(180px,-120px)}}
+.overlay>.logo,.overlay>.sheet{position:relative}
 /* raw-colours-end */
 
 /* ---------- small screens ---------- */
@@ -225,7 +237,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
   .toast{bottom:72px}
   .sl,.chip{width:16px;height:20px;font-size:var(--fs-xs);line-height:18px}
 }
-@media (prefers-reduced-motion:reduce){ .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
+@media (prefers-reduced-motion:reduce){ .overlay .mfx .gr,.overlay .mfx .mo{animation:none} .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
 
 /* ---------- letter colours: last, so they win over each piece's default --c ---------- */
 .bA{--c:var(--base-a)} .bU{--c:var(--base-u)} .bG{--c:var(--base-g)} .bC{--c:var(--base-c)}
