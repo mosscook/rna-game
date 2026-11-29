@@ -252,6 +252,10 @@ Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move
 
 You can change the room settings in the constants at the top of `src/room.js`.
 
+## Lucky folds
+
+Folding a chunk that matches no recipe (at least 5 letters of junk) has a 1 in 5 chance of a bonus, at most once every 20 seconds per strand: a burst of speed for 5 seconds, mending one damaged segment (twice as likely when something is damaged), pulling letters within 360 px toward the head, or a 3-second shield from hits. The player is told which. The rules are `luckyFold` in `sim.js` (`LUCKY_CHANCE`, `LUCKY_MIN`, `LUCKY_COOL`).
+
 ## Mistakes in recipes
 
 A recipe with one wrong letter still folds, at a different strength:

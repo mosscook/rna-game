@@ -123,12 +123,32 @@ function create(opts){
     const made = p.s.foldTail(p.isBot);
     p.stats.folds += made.filter(g => g.fn).length;
     const t = p.s.nodes[p.s.nodes.length - 1]; if (t) puff(t.x, t.y, p.col, 30);
+    const lucky = luckyFold(p, made.filter(g => !g.fn).reduce((n, g) => n + g.end - g.start + 1, 0));
     if (!p.isBot){
       dirty(p);
       const fns = made.filter(g => g.fn).map(g => { const n = SEG.strengthNote(g); return n ? `${g.fn} (${n})` : g.fn; }), junk = made.filter(g => !g.fn).reduce((n, g) => n + g.end - g.start + 1, 0);
-      tell(p, fns.length ? `Folded: ${fns.join(', ')}.` + (junk ? ` ${plural(junk, 'letter')} matched no recipe and folded into junk.` : '') : `Folded junk: no recipe in that tail.`);
+      tell(p, (fns.length ? `Folded: ${fns.join(', ')}.` + (junk ? ` ${plural(junk, 'letter')} matched no recipe and folded into junk.` : '') : `Folded junk: no recipe in that tail.`) + (lucky ? ' ' + lucky : ''));
     }
     return true;
+  }
+  /* a lucky fold: folding a chunk that matches no recipe (5 or more letters of junk) has a 1 in 5 chance of a bonus, at
+     most once every 20 s: a burst of speed, mending one damaged segment, pulling in nearby letters, or a short shield.
+     Returns the line to tell the player, or '' */
+  const LUCKY_CHANCE = 0.2, LUCKY_MIN = 5, LUCKY_COOL = 20;
+  function luckyFold(p, junk){
+    if (junk < LUCKY_MIN || (p.luckyCd || 0) > 0 || Math.random() >= LUCKY_CHANCE) return '';
+    p.luckyCd = LUCKY_COOL;
+    const h = p.s.head, dmg = p.s.functions.find(f => f.damaged);
+    const kinds = ['speed', 'pull', 'shield']; if (dmg) kinds.push('mend', 'mend');   /* mending is likelier when there is damage */
+    const k = kinds[Math.floor(Math.random() * kinds.length)];
+    p.stats.lucky = (p.stats.lucky || 0) + 1;
+    if (k === 'speed'){ p.boostT = 5; hooks.fx({x:h.x, y:h.y, col:p.col, r:40, dur:0.7}); return 'Lucky fold: a burst of speed for 5 seconds.'; }
+    if (k === 'shield'){ p.inv = Math.max(p.inv, 3); hooks.fx({x:h.x, y:h.y, col:'ice', r:50, dur:0.9}); return 'Lucky fold: shielded from hits for 3 seconds.'; }
+    if (k === 'mend'){ const n = p.s.nodes[Math.round((dmg.start + dmg.end) / 2)] || h; hooks.fx({x:n.x, y:n.y, col:'ice', r:46, dur:1.3, kind:'frost'}); p.s.mendAt(dmg.start); dirty(p); return `Lucky fold: your ${dmg.fn} mended.`; }
+    /* pull: letters within 360 px drift toward the head for a moment */
+    let n = 0; for (const q of nucs){ const d = dist(h.x, h.y, q.x, q.y); if (d < 360 && d > 1){ q.vx = (h.x - q.x) / d * 140; q.vy = (h.y - q.y) / d * 140; n++; } }
+    hooks.fx({x:h.x, y:h.y, col:'sun', r:70, dur:0.8});
+    return n ? `Lucky fold: ${plural(n, 'nearby letter')} drift toward you.` : 'Lucky fold: it pulled at the water, but no letters were near.';
   }
   function drop(p){
     if (!p.alive) return;
@@ -200,7 +220,7 @@ function create(opts){
     }
     /* the strand swims at full effort everywhere; thick terrain (clay, brine, drained flats) is drag on how far it gets */
     const sw = SEG.swimOf(working(p));   /* Movers, or anything else with a swim bonus */
-    const sp = 170 * (1 + sw.speed) / (1 + 0.003 * L) * (p.isBot ? 0.85 : 1), drag = MAP.speedAt(h.x, h.y);
+    const sp = 170 * (1 + sw.speed) / (1 + 0.003 * L) * (p.isBot ? 0.85 : 1) * (p.boostT > 0 ? 1.35 : 1), drag = MAP.speedAt(h.x, h.y);
     p.top = sp * drag;
     p.s.cruise(dt, {x:p.tx, y:p.ty}, p.isBot
       ? {speed:sp, drag, turnCap:2.6 + sw.turnBot, gain:2.5, ease:4, minSpeed:0.55, slowWithin:90 * Math.max(0.5, drag), phase:p.id}
@@ -358,6 +378,7 @@ function create(opts){
     for (const p of players){
       if (!p.alive){ p.dead -= dt; if (p.dead <= 0) respawn(p); continue; }
       if (p.inv > 0) p.inv -= dt;
+      if (p.boostT > 0) p.boostT -= dt; if (p.luckyCd > 0) p.luckyCd -= dt;
       if (p.jcd > 0) p.jcd -= dt;
       if (p.rcd > 0) p.rcd -= dt;
       /* Cleavers growing back after a cut */
