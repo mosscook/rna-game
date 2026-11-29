@@ -1164,14 +1164,33 @@ function wantedLetters(){
   }
   return out;
 }
+/* one recipe letter, drawn like a free letter on the map (nucGlyph): a stem, then a big dot for A and G, a small one for
+   U and C, in the same proportions, the stem pointing down and every stem ending on the same line. Collected: solid,
+   the letter in the water's colour. Still to come: an outline with the letter in its colour (white, dashed, at the
+   stem's ends until they are collected). The next one wears the ring a letter you need wears on the map */
+function nucSlot(b, st, label){
+  const pur = PUR[b] !== false && b, r = !b ? 8 : pur ? 9.5 : 6.6, L = !b ? 14 : pur ? 16 : 12, cy = 34 - L, done = st.done;
+  const dash = st.end && !done ? ' stroke-dasharray="3 2.4"' : '';
+  let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor" stroke-width="1.8"${done ? '' : ' opacity=".7"'}/>`;
+  g += done ? `<circle cx="14" cy="${cy}" r="${r}" fill="currentColor"/>` : `<circle cx="14" cy="${cy}" r="${r - 0.8}" fill="var(--pond)" fill-opacity=".55" stroke="currentColor" stroke-width="1.6"${dash}/>`;
+  if (label) g += `<text x="14" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${b ? (pur ? 11.5 : 9) : 8}" fill="${done ? 'var(--pond)' : 'currentColor'}">${label}</text>`;
+  if (st.next) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  if (st.miss) g += `<circle cx="14" cy="${cy}" r="${r + 3}" fill="none" stroke="var(--warn)" stroke-width="2"/>`;
+  return `<svg viewBox="0 0 28 35" aria-hidden="true">${g}</svg>`;
+}
 function slotsHtml(fn, pr){
   const L = recipeLen(fn), core = RECIPES[fn].length; let h = '';
   for (let i = 0; i < L; i++){
-    const gap = i === 2 || i === 2 + core ? ' gap' : '';
-    const end = i < 2 || i >= L - 2 ? ' any' : '';   /* the stem's ends take any letter: white */
-    if (i < pr.k){ h += `<span class="sl done b${pr.t[i]}${end}${gap}${i === pr.miss ? ' miss' : ''}"${i === pr.miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${pr.t[i]}</span>`; continue; }
-    const need = RS.recipeNeed(pr.t, fn, i), nx = i === pr.k ? ' next' : '';
-    h += need ? `<span class="sl b${need}${end}${nx}${gap}">${need}</span>` : `<span class="sl any${nx}${gap}">${i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′'}</span>`;
+    const gap = i === 2 || i === 2 + core ? ' gap' : '', end = i < 2 || i >= L - 2;
+    if (i < pr.k){
+      const miss = i === pr.miss;
+      h += `<span class="sl done b${pr.t[i]}${gap}${miss ? ' miss' : ''}" role="img" aria-label="${pr.t[i]}"${miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${nucSlot(pr.t[i], {done:true, miss}, pr.t[i])}</span>`; continue;
+    }
+    const need = RS.recipeNeed(pr.t, fn, i), next = i === pr.k, nx = next ? ' next' : '';
+    /* the stem's ends: white until collected */
+    const cls = end ? ' any' : need ? ` b${need}` : ' any';
+    const lab = need || (i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′');
+    h += `<span class="sl${cls}${nx}${gap}" role="img" aria-label="${need ? need : 'any letter'}${next ? ', next' : ''}">${nucSlot(need || '', {end, next}, lab)}</span>`;
   }
   return h;
 }
