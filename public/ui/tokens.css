@@ -18,22 +18,22 @@
 
   /* ---------- 1. knobs ---------- */
   --ui-zoom:1;            /* size of all floating interface: 1 as shipped, about 1.3 for a projector */
-  --round:1;              /* roundness: 1 as shipped, 0 for square corners */
-  --line-w:1px;           /* weight of the outlines on panels, buttons and fields */
-  --glass-op:86%;         /* how solid floating panels are over the soup (no blur: blur over a moving canvas is slow on Chromebooks) */
-  --edge-op:80%;          /* how strong their outlines are */
-  --shadow-a:.18;         /* how dark shadows are (0: none) */
+  --round:0;              /* roundness: 1 for rounded, 0 for square corners (Moss's look, 29 Nov 2026) */
+  --line-w:2px;           /* weight of the outlines on panels, buttons and fields */
+  --glass-op:80%;         /* how solid floating panels are over the soup (no blur: blur over a moving canvas is slow on Chromebooks) */
+  --edge-op:100%;          /* how strong their outlines are */
+  --shadow-a:0;           /* how dark shadows are (0: none) */
   --text-k:1;             /* the player's text size (the ☰ menu): multiplies the size knob */
 
   /* ---------- 2. theme ---------- */
-  --field:#0D101C;        /* wells: fields, cards on a sheet */
-  --surface:#161A2C;      /* panels and sheets */
+  --field:#001A1E;        /* wells: fields, cards on a sheet */
+  --surface:#00202E;      /* panels and sheets */
   --ink:#E7E9F3;          /* text */
-  --muted:#9BA2BD;        /* quiet text */
-  --line:#2B3152;         /* outlines and dividers */
-  --stain:#AC97FF;        /* the accent: the main action, what is chosen, focus */
-  --stain-soft:#2A2550;   /* a quiet tint of the accent: pressed buttons, tags */
-  --warn:#F09A62;         /* mistakes and warnings */
+  --muted:#AAD0CA;        /* quiet text */
+  --line:#002940;         /* outlines and dividers */
+  --stain:#8C8B00;        /* the accent: the main action, what is chosen, focus */
+  --stain-soft:#302F00;   /* a quiet tint of the accent: pressed buttons, tags */
+  --warn:#8C8B00;         /* mistakes and warnings */
   --on-stain:var(--surface);  /* text on an accent fill */
   /* the device's own fonts: nothing loads from other sites */
   --font-display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
