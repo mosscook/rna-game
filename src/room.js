@@ -15,7 +15,7 @@ export function versionOf(env){ const m = env && env.CF_VERSION_METADATA; return
 
 const HZ = 30, TICK = 1 / HZ;
 const MIN_STRANDS = 10;          /* bots keep the room at least this busy */
-const WORLD_SIZE = 0.7;         /* a generated world, when the host picks one: 0.7 of the classic map across (about half the area) */
+const WORLD_SIZE = 0.7;         /* the generated world's size: 0.7 of the old classic map across (about half its area) */
 const MAX_HUMANS = 40;           /* a safety ceiling, not a class size: each page draws only what is near it */
 const MAX_WATCHERS = 6;          /* tabs that only watch (a teacher's projector): no strand, not counted as players */
 const ROUND = 600;               /* seconds of play (10 minutes) */
@@ -136,8 +136,7 @@ export class GameRoom extends DurableObject {
   startGame(){
     this.lobby = false; this.autoAt = 0;
     this.sim.setMinStrands(MIN_STRANDS);
-    /* the generated world (worldgen.js), unless the host picked the classic painted map in the lobby (a fallback) */
-    this.sim.reset(null, this.mapKind !== 'classic' ? {world:{size:WORLD_SIZE}} : undefined);
+    this.sim.reset(null, {world:{size:WORLD_SIZE}});
     this.sim.start();
     this.resync();
   }
@@ -170,7 +169,6 @@ export class GameRoom extends DurableObject {
       case 'd': if (p && this.sim.state === 'play') this.sim.drop(p); break;
       case 'ping': if (Number.isFinite(m.at)) this.send(c, {t:'pong', at:m.at}); break;
       case 'start': if ((this.lobby || this.sim.state === 'over') && c === this.host()) this.startGame(); break;
-      case 'map': if (c === this.host() && this.lobby){ this.mapKind = m.v === 'classic' ? 'classic' : 'world'; this.sendHost(true); } break;
       case 'auto': if (c === this.host()){ this.auto = !!m.on; if (!this.auto) this.autoAt = 0; this.sendHost(true); } break;
       case 'v':
         /* spectate: follow another strand (its id), or null to go back to your own. Your own strand waits where it is. */
@@ -258,7 +256,7 @@ export class GameRoom extends DurableObject {
   hostMsg(c){
     const h = this.host();
     const m = {t:'h', you:c === h ? 1 : 0, name:h ? (h.p ? h.p.name : 'the watcher') : this.hostWait ? 'the host (reconnecting)' : '', lb:this.lobby ? 1 : 0,
-      auto:this.auto ? 1 : 0, mp:this.mapKind === 'classic' ? 'classic' : 'world', in:this.autoAt ? Math.max(0, Math.round((this.autoAt - Date.now()) / 100) / 10) : 0};
+      auto:this.auto ? 1 : 0, in:this.autoAt ? Math.max(0, Math.round((this.autoAt - Date.now()) / 100) / 10) : 0};
     if (c === h && this.claim && c.tok && c.tok === this.claimTok) m.k = this.claim;   /* the claim key, to the first host only */
     return m;
   }

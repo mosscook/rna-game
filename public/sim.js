@@ -175,8 +175,9 @@ function create(opts){
     for (const f of frags.slice()) removeFrag(f);
     players = [];
     seed = newSeed != null ? newSeed : Math.floor(Math.random() * 1e9);
-    worldOpt = !lobby && opt && opt.world ? opt.world : null;
-    spawns = MAP.generate(seed, lobby ? {lobby:true} : worldOpt ? {world:worldOpt} : undefined);
+    /* the map is always a generated world (the classic painted map was removed on 29 Nov 2026); size 0.7 unless asked */
+    worldOpt = lobby ? null : opt && opt.world && opt.world !== true ? opt.world : {size:0.7};
+    spawns = MAP.generate(seed, lobby ? {lobby:true} : {world:worldOpt});
     W = MAP.W; H = MAP.H;
     news = []; nucs = [];
     /* humans carry over between rounds as fresh strands, keeping who they are (in a generated world, one mound each in turn) */

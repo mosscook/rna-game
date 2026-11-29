@@ -115,7 +115,6 @@
       <button type="button" data-t="speed" aria-pressed="false">Swim speed</button>
       <button type="button" data-t="play" aria-pressed="false">Sealed water</button>
       <button type="button" data-t="streams" aria-pressed="false">Streams</button>
-      <button type="button" data-t="old" aria-pressed="false">Classic map</button>
     </div>
     <label class="sl"><span>layer gap</span><input type="range" id="gap" min="0" max="0.1" step="0.002" value="0.05"></label>
     </details>
@@ -383,7 +382,6 @@ function whole(img, sw, sh){ const z = cam.z; ctx.drawImage(img, 0, 0, sw, sh, c
 function draw(){
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#020306'; ctx.fillRect(0, 0, cw, ch);
   ctx.imageSmoothingEnabled = true;
-  if (show.old){ ctx.imageSmoothingEnabled = false; whole(oldImg, GX, GY); return; }
   if (growing && preview){ ctx.imageSmoothingEnabled = false; whole(preview, GX, GY); return; }
   if (!overview) return;
   if (cam.z >= 0.3) drawTiles(); else whole(overview, IW, IH);

@@ -49,66 +49,12 @@ const typeAt = (x, y) => typeAtCell(Math.floor(x / CELL), Math.floor(y / CELL));
 /* the lobby: before a room's game starts, players wait in a small walled pool with clumps of letters that keep refilling.
    No hazards, no tide effects, nothing that moves but letters and strands. */
 let lobby = false, lobbyClumps = [];
-const LOBBY = {x:BASE_W / 2, y:BASE_H / 2, a:1100, b:700};
-function generateLobby(){
-  grid.fill(K.ROCK);
-  const each = (fn) => { for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++) fn(cx, cy, (cx + 0.5) * CELL, (cy + 0.5) * CELL); };
-  each((cx, cy, x, y) => { const d = Math.hypot((x - LOBBY.x) / LOBBY.a, (y - LOBBY.y) / LOBBY.b); if (d < 0.9 + 0.12 * fbm(x / 300, y / 300)) grid[cellIdx(cx, cy)] = K.LAGOON; });
-  for (let k = 0; k < 7; k++){ const a = k / 7 * TAU + rr(-0.25, 0.25), d = rr(0.42, 0.66); lobbyClumps.push({x:LOBBY.x + Math.cos(a) * LOBBY.a * d, y:LOBBY.y + Math.sin(a) * LOBBY.b * d, r:120}); }
-  LABELS.push({t:'LOBBY', x:LOBBY.x, y:LOBBY.y - LOBBY.b - 60});
-  raftRoute = [];
-  byType = CELLS.map(() => []);
-  for (let i = 0; i < grid.length; i++) if (!SOLID[grid[i]]) byType[grid[i]].push(i);
-  buildMinimap();
-  const ring = []; for (let i = 0; i < 12; i++){ const t = (i + 0.5) / 12 * TAU; ring.push({x:LOBBY.x + Math.cos(t) * LOBBY.a * 0.25, y:LOBBY.y + Math.sin(t) * LOBBY.b * 0.25}); }
-  return {player:{x:LOBBY.x, y:LOBBY.y}, bots:ring};
-}
-/* opt.lobby: build the lobby instead of the world */
 function generate(s, opt){
   seed = s >>> 0 || 1; world = null; surf = null;
   flowCache = null;
-  if (opt && opt.lobby && !opt.classic){ clearChunks(); return generateMiniLobby(s >>> 0 || 1); }
-  if (opt && opt.world){ clearChunks(); return generateWorld(s >>> 0 || 1, opt.world === true ? {} : opt.world); }
-  W = BASE_W; H = BASE_H; GW = W / CELL; GH = H / CELL; lat = new Float32Array(64 * 64); for (let i = 0; i < lat.length; i++) lat[i] = rng();
-  grid = new Uint8Array(GW * GH).fill(K.OCEAN);
-  flows = []; pools = []; springs = []; smokers = []; geysers = []; rafts = []; craters = []; meteors = []; uvFlashes = []; LABELS.length = 0;
-  lavas = []; melted = new Set(); clearChunks(); tide = 1; clock = 0; iceT = 12; meteorT = rr(25, 40); uvT = 3;
-  lobby = !!(opt && opt.lobby); lobbyClumps = [];
-  if (lobby) return generateLobby();
-  const setC = (cx, cy, t) => { cx = Math.floor(cx); cy = Math.floor(cy); if (cx >= 0 && cy >= 0 && cx < GW && cy < GH) grid[cellIdx(cx, cy)] = t; };
-  const each = (fn) => { for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++) fn(cx, cy, (cx + 0.5) * CELL, (cy + 0.5) * CELL); };
-  const blob = (x, y, r, t, onlyOn) => {
-    const c0 = Math.floor((x - r * 1.3) / CELL), c1 = Math.ceil((x + r * 1.3) / CELL), r0 = Math.floor((y - r * 1.3) / CELL), r1 = Math.ceil((y + r * 1.3) / CELL);
-    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++){
-      const px = (cx + 0.5) * CELL, py = (cy + 0.5) * CELL, d = Math.hypot(px - x, py - y) / r;
-      const wob = 0.82 + 0.36 * fbm(px / 260, py / 260);
-      if (d < wob && (!onlyOn || onlyOn.includes(typeAtCell(cx, cy)))) setC(cx, cy, t);
-    }
-  };
-  const carveLine = (pts, wCells, t, onlyOn) => {
-    for (let i = 0; i + 1 < pts.length; i++){
-      const a = pts[i], b = pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(L / (CELL * 0.5));
-      for (let k = 0; k <= n; k++){
-        const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n, cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), h = Math.floor(wCells / 2);
-        for (let oy = -h; oy < wCells - h; oy++) for (let ox = -h; ox < wCells - h; ox++){ if (!onlyOn || onlyOn.includes(typeAtCell(cx + ox, cy + oy))) setC(cx + ox, cy + oy, t); }
-      }
-    }
-  };
-  /* the regions paint the map in order (biomes.js) */
-  const B = {W, H, CELL, GW, GH, K, TAU, rng, rr, fbm, each, setC, blob, carveLine, typeAtCell,
-    pools, springs, flows, geysers, smokers, rafts, labels:LABELS, lagoon:null,
-    get raftRoute(){ return raftRoute; }, set raftRoute(v){ raftRoute = v; }, placeRafts};
-  for (const region of BIO.REGIONS) region.build(B);
-  const L = B.lagoon;
-
-  /* spawn tables: every open cell, grouped by type */
-  byType = CELLS.map(() => []);
-  for (let i = 0; i < grid.length; i++) if (!SOLID[grid[i]]) byType[grid[i]].push(i);
-  buildMinimap();
-  const open = sp => nearestOf([K.LAGOON, K.FLATS, K.OCEAN], sp.x, sp.y, 1500) || sp;
-  /* bots start spread round the lagoon, evenly around a ring about halfway out */
-  const ring = []; for (let i = 0; i < 12; i++){ const t = (i + 0.5) / 12 * Math.PI * 2; ring.push({x:L.x + Math.cos(t) * L.a * 0.6, y:L.y + Math.sin(t) * L.b * 0.55}); }
-  return {player:open({x:L.x, y:L.y}), bots:ring.map(open)};
+  clearChunks();
+  if (opt && opt.lobby) return generateMiniLobby(seed);
+  return generateWorld(seed, !opt || !opt.world || opt.world === true ? {size:0.7} : opt.world);
 }
 
 /* ---------- a generated world (worldgen.js): depth bands instead of painted regions ----------
@@ -410,18 +356,6 @@ function update(dt, ev, heads){
     else if (g.phase === 'bubble' && g.t <= 0){ g.phase = 'burst'; g.t = 0.7; const to = springs[Math.floor(Math.random() * springs.length)]; ev.geyser && ev.geyser(g, to); }
     else if (g.phase === 'burst' && g.t <= 0){ g.phase = 'wait'; g.t = 9 + Math.random() * 7; }
   }
-  /* ice veins shift: channels widen in places, then those cells freeze back over */
-  iceT -= dt;
-  if (iceT <= 0 && !world){
-    iceT = 10;
-    const free = (cx, cy) => !heads.some(h => Math.hypot(h.x - (cx + 0.5) * CELL, h.y - (cy + 0.5) * CELL) < 220);
-    for (const key of [...melted]){ if (Math.random() < 0.5){ const cx = key % GW, cy = (key - cx) / GW; if (free(cx, cy)){ grid[key] = K.ICE; melted.delete(key); dirty(cx, cy); } } }
-    for (let k = 0; k < 40; k++){
-      const list = byType[K.BRINE]; const i = list[Math.floor(Math.random() * list.length)], cx = i % GW, cy = (i - cx) / GW;
-      const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)], n = cellIdx(cx + dx, cy + dy);
-      if (typeAtCell(cx + dx, cy + dy) === K.ICE && cx + dx > 1 && cy + dy > 1){ grid[n] = K.BRINE; melted.add(n); dirty(cx + dx, cy + dy); }
-    }
-  }
   /* meteorites: a warning streak, then an impact that wipes out what is nearby and leaves a warm crater full of letters */
   meteorT -= dt;
   if (meteorT <= 0){
@@ -583,40 +517,7 @@ function worldChunkJob(kx, ky){
   return o2;
   }
 }
-function renderChunk(kx, ky){
-  if (world) return renderWorldChunk(kx, ky);
-  /* soft ground is drawn at a lower resolution (fewer pixels to fill, and the upscale softens it), then lightly blurred */
-  const R = softPx && softMode === 'low' ? 0.34 : CR;
-  const S = CH * CELL, pad = softPx ? Math.ceil(softPx * 4) : 0, px = S * R;
-  const c = document.createElement('canvas'); c.width = c.height = Math.round((S + 2 * pad) * R);
-  const g = c.getContext('2d'); g.scale(R, R); g.translate(-kx * S + pad, -ky * S + pad);
-  const cx0 = kx * CH - 1, cy0 = ky * CH - 1, cx1 = kx * CH + CH, cy1 = ky * CH + CH;
-  g.fillStyle = COL[K.OCEAN]; g.fillRect(kx * S - pad, ky * S - pad, S + 2 * pad, S + 2 * pad);
-  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){ if (typeAtCell(cx, cy) === K.DEEP){ g.fillStyle = COL[K.DEEP]; g.fillRect(cx * CELL, cy * CELL, CELL, CELL); } }
-  /* water and ground types as overlapping round blobs, so borders come out soft */
-  const blobs = (t, rad) => { g.fillStyle = COL[t]; g.beginPath(); for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (typeAtCell(cx, cy) === t){ const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL; g.moveTo(x + rad, y); g.arc(x, y, rad, 0, TAU); } g.fill(); };
-  for (const t of WATER_LAYERS) blobs(t, CELL * 0.74);
-  /* solid walls: an edge colour first, then the fill slightly smaller, so the union gets one outline */
-  for (const t of WALL_LAYERS){
-    g.fillStyle = CELLS[t].edge; g.beginPath();
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (typeAtCell(cx, cy) === t){ const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL; g.moveTo(x + CELL * 0.74, y); g.arc(x, y, CELL * 0.74, 0, TAU); }
-    g.fill();
-    g.fillStyle = COL[t]; g.beginPath();
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (typeAtCell(cx, cy) === t){ const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL; g.moveTo(x + CELL * 0.66, y); g.arc(x, y, CELL * 0.66, 0, TAU); }
-    g.fill();
-  }
-  /* texture: pores in the chimneys, cracks in the ice, grit in the clay, sparkle in the shallows */
-  const e = pad ? 0 : 1;
-  for (let cy = cy0 + e; cy <= cy1 - e; cy++) for (let cx = cx0 + e; cx <= cx1 - e; cx++){
-    const t = typeAtCell(cx, cy), x = cx * CELL, y = cy * CELL, h1 = hash(cx, cy), h2 = hash(cy, cx);
-    const tex = CELLS[t] && CELLS[t].texture; if (tex) tex(g, x, y, h1, h2, cx, cy, hash, CELL);
-  }
-  if (!pad) return c;
-  const out = document.createElement('canvas'); out.width = out.height = Math.round(px);
-  const o = out.getContext('2d'); o.filter = `blur(${(softPx * R * (softMode === 'low' ? 0.5 : 1)).toFixed(2)}px)`;
-  o.drawImage(c, -pad * R, -pad * R);
-  return out;
-}
+function renderChunk(kx, ky){ return renderWorldChunk(kx, ky); }
 function chunk(kx, ky){
   const key = kx + ',' + ky;
   let c = chunks.get(key);
@@ -704,12 +605,6 @@ function drawBase(g, camX, camY, vw, vh, t){
   }
   /* the tide: water floods the flats and drains away again */
   const cx0 = Math.max(0, Math.floor(camX / CELL)), cx1 = Math.min(GW - 1, Math.floor((camX + vw) / CELL)), cy0 = Math.max(0, Math.floor(camY / CELL)), cy1 = Math.min(GH - 1, Math.floor((camY + vh) / CELL));
-  const wet = Math.min(1, tide / 0.6);
-  if (wet > 0.02 && !world){
-    g.globalAlpha = wet * 0.92; g.fillStyle = COL[K.LAGOON]; g.beginPath();
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (grid[cy * GW + cx] === K.FLATS){ const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL; g.moveTo(x + CELL * 0.74, y); g.arc(x, y, CELL * 0.74, 0, TAU); }
-    g.fill(); g.globalAlpha = 1;
-  }
   /* salt pools glow green as they dry out */
   for (const p of pools){
     if (!p.salt || !seen(p.x, p.y, p.r + 60, camX, camY, vw, vh)) continue;
@@ -717,15 +612,9 @@ function drawBase(g, camX, camY, vw, vh, t){
     g.globalAlpha = 0.12 + 0.3 * k; g.fillStyle = '#6f9a5c'; g.beginPath(); g.arc(p.x, p.y, p.r * 0.85, 0, TAU); g.fill();
     g.globalAlpha = 0.5 + 0.4 * k; g.setLineDash([3, 6]); g.strokeStyle = '#8fc07a'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   }
-  /* the UV shallows: on the classic map a soft shimmer over their squares. In the generated world, sunlight glints
-     instead: a few points in each shallow cell twinkle briefly, so the shallows read as bright, sunlit water without
-     drawing the cell grid. Stateless (a function of the clock), so nothing is stored */
-  if (!world){
-    const sh = 0.05 + 0.04 * Math.sin(t * 1.3);
-    g.globalAlpha = sh; g.fillStyle = '#9fb8ff'; g.beginPath();
-    for (let cy = cy0; cy <= cy1; cy += 1) for (let cx = cx0; cx <= cx1; cx += 1) if (grid[cy * GW + cx] === K.UV){ const x = cx * CELL, y = cy * CELL; g.rect(x, y, CELL, CELL); }
-    g.fill(); g.globalAlpha = 1;
-  } else {
+  /* the UV shallows: sunlight glints, a few points in each shallow cell twinkling briefly, so the shallows read as
+     bright, sunlit water without drawing the cell grid. Stateless (a function of the clock), so nothing is stored */
+  {
     g.fillStyle = '#dfe8ff';
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
       if (grid[cy * GW + cx] !== K.UV) continue;
@@ -912,10 +801,7 @@ function buildMinimap(M = mini, ms = Infinity){
     }
     g.putImageData(img, 0, 0); M.c = c; M.dirty = false; return true;
   }
-  const img = g.createImageData(PW, PH);
-  const rgb = COL.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
-  for (let i = 0; i < grid.length; i++){ const t = grid[i], mt = CELLS[t].mini ? K[CELLS[t].mini] : t, [r, gg, b] = rgb[mt], o = i * 4; img.data[o] = Math.min(255, r * 1.6 + 8); img.data[o + 1] = Math.min(255, gg * 1.6 + 8); img.data[o + 2] = Math.min(255, b * 1.6 + 10); img.data[o + 3] = 255; }
-  g.putImageData(img, 0, 0); M.c = c; M.dirty = false; return true;
+  M.dirty = false; return true;
 }
 /* the whole map as one picture, in map coordinates (the caller's transform places it), for the whole-map view */
 function drawOverview(g, fine){
@@ -926,11 +812,7 @@ function drawOverview(g, fine){
   g.imageSmoothingEnabled = true; g.drawImage(M.c, 0, 0, GW * CELL, GH * CELL);
 }
 /* the part of the map the minimap shows: the lobby's pool and a margin, or the whole world */
-function miniView(){
-  if (!lobby || world) return {x:0, y:0, w:W, h:H};
-  const mw = (LOBBY.a + 350) * 2, mh = mw * H / W;
-  return {x:LOBBY.x - mw / 2, y:LOBBY.y - mh / 2, w:mw, h:mh};
-}
+function miniView(){ return {x:0, y:0, w:W, h:H}; }
 function drawMinimap(g, x, y, w){
   if (mini.dirty) buildMinimap();
   const v = miniView(), k = w / v.w, px = X => x + (X - v.x) * k, py = Y => y + (Y - v.y) * k;

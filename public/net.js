@@ -25,7 +25,7 @@ function create(o){
   const hooks = Object.assign({say(){}, dirty(){}, end(){}, welcome(){}, status(){}, tint(){ return null; }, fx(){}, outdated(){}, host(){}}, o.hooks || {});
   /* o.version: the page's own version, or a function returning it (the page learns it from /version after loading) */
   const pageVersion = () => typeof o.version === 'function' ? o.version() : o.version;
-  let lobby = false, isHost = false, hostName = '', auto = false, autoEnd = 0, worldSize = 0, mapKind = 'world';   /* the room's lobby before a game, and who can start it */
+  let lobby = false, isHost = false, hostName = '', auto = false, autoEnd = 0, worldSize = 0;   /* the room's lobby before a game, and who can start it */
   let ws = null, meId = null, seed = null, state = 'connecting', tl = 0, tlAt = 0, offset = null, rtt = 0.08, url = '', name = '', watchOnly = false, watchId = null, full = false;
   let lastSend = 0, lastAim = null, retry = 0, closedByUs = false;
   /* a random token for this tab only (gone when the tab closes): lets a refresh or a dropped connection take your strand back */
@@ -114,7 +114,7 @@ function create(o){
         /* the room's first host gets a key, kept in this browser for this room: coming back later (a closed lid, a new tab)
            takes host back */
         if (m.k){ try { localStorage.setItem(hkName(), m.k); } catch(e){} }
-        isHost = !!m.you; hostName = m.name || ''; auto = !!m.auto; mapKind = m.mp || 'world'; autoEnd = m.in ? now() + m.in : 0; hooks.host(); break;
+        isHost = !!m.you; hostName = m.name || ''; auto = !!m.auto; autoEnd = m.in ? now() + m.in : 0; hooks.host(); break;
       case 'full': hooks.status(m.watch ? 'Too many people are watching this room.' : 'This room is full. Try another room name.'); closedByUs = true; break;
     }
   }
@@ -288,8 +288,6 @@ function create(o){
     lobbyNow(){ send({t:'lobby'}); },
     start(){ send({t:'start'}); },
     setAuto(on){ send({t:'auto', on:!!on}); },
-    setMap(kind){ send({t:'map', v:kind}); },
-    get mapKind(){ return mapKind; },
     get auto(){ return auto; }, get autoIn(){ return autoEnd ? Math.max(0, autoEnd - now()) : 0; },
     get lobby(){ return lobby; }, get isHost(){ return isHost; }, get hostName(){ return hostName; },
     inRoster:id => roster.has(id),

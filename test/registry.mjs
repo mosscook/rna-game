@@ -46,7 +46,7 @@ for (const [z, v] of Object.entries(BIO.ZONES)) if (!v.label) bad(`zone ${z}: ne
 for (const [b, list] of Object.entries(BIO.LETTER_HOMES)) for (const k of list) if (!keys.includes(k)) bad(`LETTER_HOMES ${b}: "${k}" is not a ground type`);
 dup(BIO.REGIONS.map(r => r.id), 'regions');
 for (const r of BIO.REGIONS){
-  if (typeof r.build !== 'function') bad(`region ${r.id}: needs build(B)`);
+  if (typeof r.botHome !== 'function') bad(`region ${r.id}: needs botHome(traits)`);
   for (const k of r.cells || []) if (!keys.includes(k)) bad(`region ${r.id}: cell "${k}" is not a ground type`);
   if (r.botHome && !(r.cells && r.cells.length)) bad(`region ${r.id}: a bot home needs cells`);
 }

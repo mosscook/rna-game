@@ -105,9 +105,9 @@ Patterns are laid on in one pass, about 20 ms, so they are on for everyone, room
 
 `node tools/mapsheet.mjs --out sheet.png` draws 12 seeds side by side with no browser (`--places` for a close-up of each place, `--swatches` for the pattern library, `--set '{"layout":"strait"}'` for any setting). `node tools/mapstats.mjs --n 200` reports failed checks, regrown maps and build times over many seeds. The pictures in `docs/mapgen/` were made this way.
 
-**Fallback:** the old painted map is still there. In a room, the host opens the room with `?map=classic`. Solo play takes `?map=classic` too. Use it if the world runs slowly on a device.
+The old painted (classic) map was removed on 29 Nov 2026; the Lo button is the fallback for slow devices.
 
-The world's places reuse the classic map's ground types:
+The world's places use these ground types:
 
 | World place | Plays as |
 |---|---|

@@ -90,9 +90,7 @@ const recipeLen = fn => RECIPES[fn].length + 4;
 /* ---------- the game runs in sim.js; this file draws it and handles the page ---------- */
 const MAP = window.SoupMap, MK = MAP.K, BOTS = window.SoupBots;
 let W = MAP.W, H = MAP.H;   /* a generated world can be smaller: refreshed every frame */
-/* the generated world (worldgen.js) is the map; ?map=classic falls back to the old painted one, in solo play and for a
-   room's host (who can also tick Classic map in the lobby) */
-const WANT_CLASSIC = new URLSearchParams(location.search).get('map') === 'classic', WANT_WORLD = !WANT_CLASSIC;
+/* the generated world (worldgen.js) is the map (the classic painted map was removed on 29 Nov 2026) */
 const zoneAt = (x, y) => MAP.zoneAt(x, y);
 /* the name of each place, shown at the top left (biomes.js) */
 const ZONE_TEXT = Object.fromEntries(Object.entries(window.SoupBiomes.ZONES).map(([k, z]) => [k, z.label]));
@@ -208,7 +206,7 @@ function reset(){
   if (watchId != null && !watchOnly) stopWatching();   /* a new round starts on your own strand */
   if (net){ showStart(); return; }
   if (!me) me = sim.addHuman('You', 'stain');
-  sim.reset(null, WANT_WORLD ? {world:terrainOpt()} : undefined);
+  sim.reset(null, {world:terrainOpt()});
   fx = []; camT = null; paused = false; pointer = null;
   $('bPause').setAttribute('aria-pressed', 'false');
   uiDirty = true;
@@ -1157,8 +1155,6 @@ function renderLobby(){
   bar.hidden = !on; if (!on) return;
   const left = Math.ceil(net.autoIn), txt = left ? `Start game (${left})` : 'Start game';
   if ($('bStart').textContent !== txt) $('bStart').textContent = txt;
-  /* ?map=classic: the host's room plays the old painted map */
-  if (WANT_CLASSIC && !renderLobby.asked){ renderLobby.asked = true; if (net.mapKind !== 'classic') net.setMap('classic'); }
 }
 function renderClock(){
   const s = Math.ceil(world.timeLeft);
@@ -1370,8 +1366,7 @@ function applyLook(){
 const toggleLook = () => { if (!MAP.world) return; looks.slot = looks.slot === 'filled' ? 'lines' : 'filled'; applyLook(); syncLookPanel(); };
 const LOOK_SLIDERS = [['vig', 'Vignette (lower = bigger)', 0.2, 0.9, 0.01], ['edgeFade', 'Map edge fade (px)', 0, 1200, 20], ['darkFill', 'Strand dark fill', 0, 0.8, 0.02], ['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
 function lookPanel(){
-  return `<p class="note" id="lkNote" hidden>Only the generated world uses these; this is the classic map.</p>`
-    + `<div class="row">${Object.entries(LOOK_SLOTS).map(([k, t]) => `<button class="btn" type="button" data-slot="${k}">${t}</button>`).join('')}<span class="note">editing this look · ◯ / O switches</span></div>`
+  return `<div class="row">${Object.entries(LOOK_SLOTS).map(([k, t]) => `<button class="btn" type="button" data-slot="${k}">${t}</button>`).join('')}<span class="note">editing this look · ◯ / O switches</span></div>`
     + `<div class="row">${Object.keys(LOOK_PRESETS).map(k => `<button class="btn" type="button" data-preset="${k}">${k}</button>`).join('')}</div>`
     + LOOK_SLIDERS.map(([k, t, a, b, st]) => `<label class="lk"><span>${t}</span><input type="range" data-look="${k}" min="${a}" max="${b}" step="${st}"><output data-out="${k}"></output></label>`).join('')
     + `<h3>Colours</h3><div class="cols">${['deep'].concat(PLACE_IDS).map(id => `<label><input type="color" data-col="${id}">${PLACE_LABEL[id]}</label>`).join('')}</div>`
@@ -1383,7 +1378,6 @@ function lookPanel(){
 function syncLookPanel(){
   if (!DEV || !$('lkNote')) return;
   const L = looks[looks.slot], base = window.WorldGen.PLACE_COL;
-  $('lkNote').hidden = !!MAP.world;
   for (const b of $('dev').querySelectorAll('[data-slot]')) b.setAttribute('aria-pressed', b.dataset.slot === looks.slot);
   for (const i of $('dev').querySelectorAll('[data-look]')){ const v = L[i.dataset.look] != null ? L[i.dataset.look] : MAP.LOOK_BASE[i.dataset.look]; i.value = v; $('dev').querySelector(`[data-out="${i.dataset.look}"]`).textContent = (+v).toFixed(+i.step < 0.01 ? 3 : 2); }
   for (const i of $('dev').querySelectorAll('[data-col]')){ const id = i.dataset.col; i.value = hex(id === 'deep' ? L.deep : L.colours[id] || base[id] || base.water); }
@@ -1494,7 +1488,7 @@ function terrainPanel(){
 }
 function syncTerrainPanel(){ const d = $('dev').querySelector('[data-sec="terrain"] .body'); if (d){ d.innerHTML = terrainPanel(); paintSwatches(); } }
 function rebuildMap(newSeed){
-  if (net || !WANT_WORLD) return;
+  if (net) return;
   const playing = sim.state === 'play', t0 = performance.now();
   sim.reset(newSeed ? null : sim.seed, {world:terrainOpt()}); terrainMs = performance.now() - t0;
   fx = []; camT = null; uiDirty = true; MAP.setWorldLook(looks[looks.slot]);
