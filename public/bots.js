@@ -329,7 +329,9 @@ const MODES = {
     score(p, i){
       const tr = p.mind.traits; if (i.fear < 0.15) return 0;
       const brave = i.cleaver ? tr.aggression * 0.8 + p.mind.anger * 0.4 : 0;
-      return i.fear * (0.8 + 1.6 * tr.caution + p.mind.fear) * (1.3 - brave) * (i.rank === 1 && i.late ? 1.5 : 1) + 0.3;
+      /* a working Membrane takes the hits meant for its neighbours: behind one, the cautious keep their nerve */
+      const shielded = SEG.any(working(p), 'shield');
+      return i.fear * (0.8 + 1.6 * tr.caution * (shielded ? 0.4 : 1) + p.mind.fear) * (1.3 - brave) * (i.rank === 1 && i.late ? 1.5 : 1) + 0.3;
     },
     act(p, i){
       const h = i.h, tr = p.mind.traits;
