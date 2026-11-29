@@ -210,6 +210,11 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .veil .dots i{width:9px;height:9px;border-radius:50%;background:var(--c);animation:vd 1.2s ease-in-out infinite}
 .veil .dots i:nth-child(1){--c:var(--base-a)} .veil .dots i:nth-child(2){--c:var(--base-u);animation-delay:.15s} .veil .dots i:nth-child(3){--c:var(--base-g);animation-delay:.3s} .veil .dots i:nth-child(4){--c:var(--base-c);animation-delay:.45s}
 @keyframes vd{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-7px);opacity:1}}
+/* the interface is hidden while a sheet (start, join, results) is up, rather than showing dimmed behind it */
+.behindSheet{visibility:hidden}
+/* the start screen's three choices, side by side */
+.modes .btn{flex:1;justify-content:center}
+
 /* the coach card steps down below the host's Start button when both are up (Learn in a room's lobby) */
 .lobbybar:not([hidden]) ~ .coach{top:calc(var(--gap-edge) + var(--ctl) + 14px)}
 

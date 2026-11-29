@@ -411,36 +411,27 @@ function showEnd(rows){
    and Learn runs the lesson on the home page, which ends by sending you back here */
 let learned = false;
 try { learned = !!localStorage.getItem('soup.learned'); } catch(e){}
-const HOW = `<details><summary>How to play, in 20 seconds</summary><ol class="steps">
-    <li>Point, drag or use the arrow keys to swim. Your head collects the letters it touches.</li>
-    <li>Open Recipes and pick one. Collect its letters in order, then Fold.</li>
-    <li>Wrong letter? Drop it before you fold.</li>
-    <li>Each new kind of segment scores 3. The most complex strand after ten minutes wins.</li>
-    <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers.</li></ol></details>`;
-function modeButtons(play, watchText, learnText){
+/* the start screen's three choices: plain interface buttons, Play as the main one */
+function modeButtons(){
   return `<div class="modes">
-    <button class="mode go" type="button" id="mPlay"><b>Play</b><small>${play}</small></button>
-    <button class="mode" type="button" id="mWatch"><b>Spectate</b><small>${watchText}</small></button>
-    <button class="mode" type="button" id="mLearn"><b>Learn${learned ? '' : '<span class="tag">New? Start here</span>'}</b><small>${learnText}</small></button>
+    <button class="btn go" type="button" id="mPlay">Play</button>
+    <button class="btn" type="button" id="mWatch">Spectate</button>
+    <button class="btn" type="button" id="mLearn">Learn</button>
   </div>`;
 }
 function showStart(){
   $('overlay').hidden = false; $('sheet').classList.add('start');
   if (net){
-    $('sheet').innerHTML = `<h2>Room ${ROOM}</h2>
-      <p>Everyone who opens <b>${location.host}/${ROOM}</b> plays in the same soup.</p>
-      ${modeButtons('Pick a codon name and join the room', 'No strand, not counted as a player. Good for a projector', 'Join, and a few guided steps start right here in the room')}
-      ${HOW}`;
+    $('sheet').innerHTML = `<h2>Join room: ${ROOM}</h2>
+      ${modeButtons()}`;
     $('mPlay').addEventListener('click', showJoin);
     $('mWatch').addEventListener('click', watchRoom);
     /* Learn in a room: join, then the guided steps run in the room itself (the lobby, or the round if it has begun) */
     $('mLearn').addEventListener('click', () => { learnInRoom = true; showJoin(); });
   } else {
     $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in ten minutes.</p>
-      ${modeButtons('A ten-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
-      <form class="room" id="roomForm"><label for="roomName">Play together:</label><span class="host">${location.host}/</span><input id="roomName" placeholder="period3" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Room name"><button class="btn" type="submit">Join room</button></form>
-      ${HOW}
-      <p class="fine">The RNA world is a leading hypothesis, not settled fact. Base pairing, ribozymes and magnesium are real; swimming and the exact shapes are invented for the game.</p>`;
+      ${modeButtons()}
+      <form class="room" id="roomForm"><label for="roomName">Play together:</label><span class="host">${location.host}/</span><input id="roomName" placeholder="period3" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Room name"><button class="btn" type="submit">Join room</button></form>`;
     $('mPlay').addEventListener('click', begin);
     $('mWatch').addEventListener('click', () => { begin(); cycle(1); setTour(true); });
     $('mLearn').addEventListener('click', () => startLesson());
@@ -463,7 +454,7 @@ function showStart(){
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive:false});
 }
 /* ---------- the start screen's logo ----------
-   R, N and A are each one live strand laid along the letter's stroke (A's crossbar is a fourth, short one), using the
+   R, N and A are each one live strand laid along the letter's stroke (the A is a single stroke, no crossbar), using the
    same engine and look as the strands in the soup. The strokes drift on slow, out-of-step waves and the strands keep
    their own ripple and helical twist, so the word never quite holds still. It only runs while the start card shows,
    and holds almost still for people who ask for less motion. */
@@ -476,8 +467,7 @@ const logo = (() => {
   const R = (() => { const o = line([0, 120], [0, 0], [42, 0]); arc(42, 30, 30, -Math.PI / 2, Math.PI / 2, o); seg([42, 60], [6, 60], o); seg([6, 60], [80, 120], o); return o; })();
   const N = line([110, 120], [110, 0], [190, 120], [190, 0]);
   const A = line([220, 120], [260, 0], [300, 120]);
-  const BAR = line([238, 72], [282, 72]);
-  const PATHS = [R, N, A, BAR], SEQ = 'GGAUCCUAGCAUGGCUUAACGGUCAUAGCCGUAUGCAAUCGGAUC';
+  const PATHS = [R, N, A], SEQ = 'GGAUCCUAGCAUGGCUUAACGGUCAUAGCCGUAUGCAAUCGGAUC';
   let strands = null, t = 0, last = 0, raf = 0;
   const lengthOf = p => { let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return L; };
   function make(){
@@ -1769,7 +1759,8 @@ document.addEventListener('keydown', e => {
 /* keyboard: while a sheet is up (start, join, results), Tab stays in it: everything behind it is inert */
 {
   const ov = $('overlay'), keep = new Set(['overlay', 'toast', 'veil']);
-  const sync = () => { const up = !ov.hidden; for (const el of $('pond').children) if (!keep.has(el.id) && el.tagName !== 'CANVAS' && el.tagName !== 'svg') el.inert = up; };
+  /* and hidden, not just dimmed behind the sheet */
+  const sync = () => { const up = !ov.hidden; for (const el of $('pond').children) if (!keep.has(el.id) && el.tagName !== 'CANVAS' && el.tagName !== 'svg' && !el.classList.contains('lens')){ el.inert = up; el.classList.toggle('behindSheet', up); } };
   new MutationObserver(sync).observe(ov, {attributes:true, attributeFilter:['hidden']}); sync();
 }
 
