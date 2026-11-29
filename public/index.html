@@ -64,7 +64,7 @@
     <button class="btn go play" type="button" id="wPlay" hidden title="Join the round with a new strand">Play</button>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
-  <div class="overlay" id="overlay"><div class="logo" id="logo" hidden aria-label="RNA game"><svg id="logoSvg" viewBox="-24 -26 348 176" aria-hidden="true"></svg><div class="logoWord" aria-hidden="true">GAME</div></div><div class="sheet" id="sheet"></div></div>
+  <div class="overlay" id="overlay"><div class="mfx" aria-hidden="true"><div class="mo"></div><div class="mo b"></div><div class="gr"></div></div><div class="logo" id="logo" hidden aria-label="RNA game"><canvas id="logoCv" aria-hidden="true"></canvas><div class="logoWord" aria-hidden="true">GAME</div></div><div class="sheet" id="sheet"></div></div>
 </div>
 
 <script src="segments.js"></script>
@@ -456,13 +456,18 @@ function showStart(){
   document.addEventListener('dblclick', e => { if (!typing(e.target)) e.preventDefault(); }, {passive:false});
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive:false});
 }
-/* ---------- the start screen's logo ----------
-   R, N and A are each one live strand laid along the letter's stroke (A's crossbar is a fourth, short one), using the
-   same engine and look as the strands in the soup. The strokes drift on slow, out-of-step waves and the strands keep
-   their own ripple and helical twist, so the word never quite holds still. It only runs while the start card shows,
-   and holds almost still for people who ask for less motion. */
+/* ---------- the start screen's logo, on a canvas ----------
+   R, N and A are each one strand (the A a single stroke, an upside-down V). When the start card first shows, each
+   letter swims in from beyond the edge as a short strand, picking up the floating letters strewn along its way, until it
+   is long enough to lay itself along its stroke; then the strokes drift on slow, out-of-step waves so the word never
+   quite holds still. Drawn in the soup's look: a goo outline, the spine, and each base on a short stem. It only runs
+   while the start card shows; for people who ask for less motion it is simply there, and almost still. */
+/* the menu's film grain: one small noise tile, made once */
+{ const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), img = g.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4){ const v = Math.random() * 255 | 0; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = Math.random() < 0.5 ? 255 : 0; }
+  g.putImageData(img, 0, 0); document.documentElement.style.setProperty('--grain-url', `url(${c.toDataURL()})`); }
 const logo = (() => {
-  const svg = $('logoSvg'), box = $('logo'), st = RS.createStage(svg), still = matchMedia('(prefers-reduced-motion: reduce)');
+  const box = $('logo'), cv = $('logoCv'), g = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const seg = (a, b, out) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let k = out.length ? 1 : 0; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); return out; };
   const arc = (cx, cy, r, a0, a1, out) => { const n = Math.ceil(Math.abs(a1 - a0) * r / 3); for (let k = 1; k <= n; k++){ const a = a0 + (a1 - a0) * k / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return out; };
   const line = (...p) => { const out = []; for (let k = 0; k + 1 < p.length; k++) seg(p[k], p[k + 1], out); return out; };
@@ -470,34 +475,84 @@ const logo = (() => {
   const R = (() => { const o = line([0, 120], [0, 0], [42, 0]); arc(42, 30, 30, -Math.PI / 2, Math.PI / 2, o); seg([42, 60], [6, 60], o); seg([6, 60], [80, 120], o); return o; })();
   const N = line([110, 120], [110, 0], [190, 120], [190, 0]);
   const A = line([220, 120], [260, 0], [300, 120]);
-  const BAR = line([238, 72], [282, 72]);
-  const PATHS = [R, N, A, BAR], SEQ = 'GGAUCCUAGCAUGGCUUAACGGUCAUAGCCGUAUGCAAUCGGAUC';
-  let strands = null, t = 0, last = 0, raf = 0;
-  const lengthOf = p => { let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return L; };
-  function make(){
-    strands = PATHS.map((p, k) => {
-      const s = st.addStrand({seq:'A', x:p[0][0], y:p[0][1]}), sp = s.spacing;
-      const n = Math.max(2, Math.floor((lengthOf(p) - sp.lead) / sp.gap) + 1);
-      s.setSeq(Array.from({length:n}, (_, i) => SEQ[(i * 7 + k * 11) % SEQ.length]).join(''));
-      return {s, p, k};
-    });
+  const VB = {x:-24, y:-26, w:348, h:176}, GAP = 7, SEQ = 'GGAUCCUAGCAUGGCUUAACGGUCAUAGCCGUAUGCAAUCGGAUC';
+  const cum = P => { const c = [0]; for (let k = 1; k < P.length; k++) c.push(c[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); return c; };
+  /* each letter's whole swim: an approach from beyond the edge (a gentle curve) and then its stroke */
+  const STARTS = [[-90, 190], [150, -110], [400, 200]], CTRL = [[-60, 40], [60, -40], [380, 40]];
+  const letters = [R, N, A].map((P, k) => {
+    const S = STARTS[k], C = CTRL[k], E = P[0], ap = [];
+    for (let i = 0; i <= 40; i++){ const u = i / 40, v = 1 - u; ap.push([v * v * S[0] + 2 * v * u * C[0] + u * u * E[0], v * v * S[1] + 2 * v * u * C[1] + u * u * E[1]]); }
+    const T = ap.concat(P.slice(1)), cT = cum(T), Lap = cum(ap)[ap.length - 1], Lp = cT[cT.length - 1] - Lap;
+    const n = Math.max(3, Math.floor(Lp / GAP) + 1), seq = Array.from({length:n}, (_, i) => SEQ[(i * 7 + k * 11) % SEQ.length]).join('');
+    /* the floating letters it picks up on the way: the first two it already has */
+    const food = []; for (let i = 2; i < n; i++) food.push({d:Lap * (0.12 + 0.88 * (i - 1) / (n - 1)), b:seq[i]});
+    return {P, T, cT, Lap, Lp, n, seq, food, delay:k * 0.45};
+  });
+  const SPEED = 190;   /* units a second along the swim */
+  let t = 0, last = 0, raf = 0, done = still.matches, cssW = 0, dpr = 1, inkC = '#e7e9f3', pondC = '#04050a';
+  const COL = {A:'#3ddc97', U:'#ff5a6e', G:'#ffc93c', C:'#4da3ff'};
+  /* a point at distance d along a letter's swim */
+  function at(L, d){
+    const T = L.T, c = L.cT; d = Math.max(0, Math.min(c[c.length - 1], d));
+    let lo = 0, hi = c.length - 1; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (c[m] < d) lo = m; else hi = m; }
+    const f = (d - c[lo]) / ((c[hi] - c[lo]) || 1); return [T[lo][0] + (T[hi][0] - T[lo][0]) * f, T[lo][1] + (T[hi][1] - T[lo][1]) * f];
   }
-  /* each point drifts on two slow waves that run along the stroke, a little out of step between letters */
-  const wobble = (p, k, amp) => p.map((q, i) => ({x:q[0] + amp * (Math.sin(t * 0.9 + i * 0.11 + k * 1.7) + 0.5 * Math.sin(t * 1.7 - i * 0.07 + k)),
-    y:q[1] + amp * (Math.cos(t * 0.7 + i * 0.09 + k * 2.3) + 0.5 * Math.sin(t * 1.3 + i * 0.13 - k))}));
+  const wob = (x, y, i, k, amp) => [x + amp * (Math.sin(t * 0.9 + i * 0.11 + k * 1.7) + 0.5 * Math.sin(t * 1.7 - i * 0.07 + k)), y + amp * (Math.cos(t * 0.7 + i * 0.09 + k * 2.3) + 0.5 * Math.sin(t * 1.3 + i * 0.13 - k))];
+  function size(){
+    const w = cv.clientWidth || 300; if (w === cssW && dpr === (window.devicePixelRatio || 1)) return;
+    cssW = w; dpr = window.devicePixelRatio || 1; cv.width = Math.round(w * dpr); cv.height = Math.round(w * VB.h / VB.w * dpr);
+    const cs = getComputedStyle(document.documentElement); inkC = cs.getPropertyValue('--ink').trim() || inkC; pondC = cs.getPropertyValue('--pond').trim() || pondC;
+    for (const b of 'AUGC') COL[b] = cs.getPropertyValue('--base-' + b.toLowerCase()).trim() || COL[b];
+  }
+  function draw(){
+    size();
+    const k0 = cv.width / VB.w; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+    g.setTransform(k0, 0, 0, k0, -VB.x * k0, -VB.y * k0); g.lineCap = 'round'; g.lineJoin = 'round';
+    const calm = still.matches;
+    letters.forEach((L, k) => {
+      const tt = Math.max(0, t - L.delay), dh = done ? L.T.length && L.cT[L.cT.length - 1] : Math.min(L.cT[L.cT.length - 1], tt * SPEED * (1 - 0.35 * Math.min(1, tt / 3)));
+      const end = L.cT[L.cT.length - 1], settled = done || dh >= end;
+      /* how many letters it has: two to start, one more for each it has swum past */
+      let c = 2; for (const f of L.food) if (dh >= f.d) c++;
+      c = Math.min(L.n, c);
+      const amp = calm ? 0.6 : 2.6 * (settled ? 1 : 0.4);
+      const pts = []; for (let i = 0; i < c; i++){ const p = at(L, dh - i * GAP); pts.push(wob(p[0], p[1], L.n - 1 - i, k, amp)); }
+      /* letters still floating ahead of it */
+      /* scattered a little either side of the way, bobbing; each is swept in as the head passes */
+      if (!settled) for (const f of L.food){ if (dh >= f.d) continue; const p = at(L, f.d), q = at(L, f.d + 3), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, o = Math.sin(f.d * 1.7) * 9, bob = Math.sin(t * 2 + f.d * 0.1) * 2;
+        const x = p[0] - dy / l * o, y = p[1] + dx / l * o + bob, near = Math.max(0, 1 - (f.d - dh) / 40);
+        g.globalAlpha = 0.85; g.fillStyle = COL[f.b]; g.beginPath(); g.arc(x + (p[0] - x) * near, y + (p[1] - y) * near, 2.6, 0, Math.PI * 2); g.fill(); }
+      g.globalAlpha = 1;
+      if (pts.length < 2) return;
+      const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); };
+      /* goo: an outline in the ink colour with the water inside */
+      path(); g.strokeStyle = inkC; g.globalAlpha = 0.9; g.lineWidth = 19; g.stroke();
+      g.globalAlpha = 1; g.strokeStyle = pondC; g.lineWidth = 16.4; g.stroke();
+      /* the spine */
+      path(); g.strokeStyle = inkC; g.globalAlpha = 0.55; g.lineWidth = 1.1; g.stroke(); g.globalAlpha = 1;
+      /* bases on short stems, sides alternating, each as its own colour */
+      for (let i = 1; i < pts.length; i++){
+        const [x, y] = pts[i], [px, py] = pts[i - 1], dx = x - px, dy = y - py, l = Math.hypot(dx, dy) || 1, s = (i % 2 ? 1 : -1) * 4.2;
+        const bx = x - dy / l * s, by = y + dx / l * s, b = L.seq[(L.n - 1 - i + L.n) % L.n];
+        g.strokeStyle = COL[b]; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(bx, by); g.stroke();
+        g.fillStyle = COL[b]; g.beginPath(); g.arc(bx, by, 2.3, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = inkC; g.beginPath(); g.arc(pts[0][0], pts[0][1], 2.6, 0, Math.PI * 2); g.fill();
+    });
+    if (!done && letters.every(L => Math.max(0, t - L.delay) * SPEED * 0.65 >= L.cT[L.cT.length - 1])) done = true;
+  }
   function frame(now){
     raf = 0;
     if (box.hidden || $('overlay').hidden) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
-    const calm = still.matches; t += dt * (calm ? 0.05 : 1);
-    for (const q of strands) q.s.lay(calm ? dt * 0.05 : dt, wobble(q.p, q.k, calm ? 0.6 : 2.6), {moving:calm ? 0 : 0.55});
-    st.render();
+    t += dt * (still.matches ? 0.05 : 1);
+    draw();
     raf = requestAnimationFrame(frame);
   }
   function sync(){
     const on = !$('overlay').hidden && !!$('sheet').querySelector('#mPlay');
-    box.hidden = !on;
-    if (on){ if (!strands) make(); if (!raf){ last = 0; raf = requestAnimationFrame(frame); } }
+    box.hidden = !on; $('overlay').classList.toggle('menuFx', on);
+    if (on){ if (!raf){ last = 0; raf = requestAnimationFrame(frame); } }
     else $('sheet').classList.remove('start');
   }
   new MutationObserver(sync).observe($('sheet'), {childList:true});
