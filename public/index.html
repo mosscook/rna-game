@@ -64,6 +64,7 @@
     <button class="btn go play" type="button" id="wPlay" hidden title="Join the round with a new strand">Play</button>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
+  <div class="veil" id="veil" role="status" aria-live="polite" hidden><div class="vb"><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>Building the soup…</span></div></div>
   <div class="overlay" id="overlay"><div class="logo" id="logo" hidden aria-label="RNA game"><svg id="logoSvg" viewBox="-24 -26 348 176" aria-hidden="true"></svg><div class="logoWord" aria-hidden="true">GAME</div></div><div class="sheet" id="sheet"></div></div>
 </div>
 
@@ -158,7 +159,8 @@ const net = ROOM && window.SoupNet ? window.SoupNet.create({RS, MAP, stage, vers
   dirty:() => { uiDirty = true; SFX.changed(); },
   fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
   end:rows => showEnd(rows),
-  welcome:() => { me = net.me; uiDirty = true; camT = null; $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; },
+  loading:() => veil(true),
+  welcome:() => { me = net.me; uiDirty = true; camT = null; veil(true, true); $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; },
   status:text => { const el = $('netStatus'); if (el) el.textContent = text; else if (text) say(text); },
   host:() => renderLobby(),
   tint:(col, bot) => col === 'stain' ? null : {spine:T[col], goo:T[col]}}}) : null;
@@ -395,7 +397,7 @@ function showEnd(rows){
   $('overlay').hidden = false;
   /* single player: a new game right away, or the start screen. A room's host: a new game for everyone (straight to a new
      map), or the lobby now. Everyone else waits for the host */
-  if (!net){ $('again').addEventListener('click', () => { reset(); begin(); }); $('toStart').addEventListener('click', () => reset()); $('again').focus(); }
+  if (!net){ $('again').addEventListener('click', () => { veil(true); setTimeout(() => { reset(); begin(); veil(true, true); }, 40); }); $('toStart').addEventListener('click', () => reset()); $('again').focus(); }
   else if (net.isHost){
     $('again').addEventListener('click', e => { e.target.disabled = true; net.start(); }); $('again').focus();
     $('toLobby').addEventListener('click', e => { e.target.disabled = true; net.lobbyNow(); });
@@ -672,6 +674,7 @@ function showJoin(){
   $('joinBack').addEventListener('click', showStart);
 }
 function joinRoom(){
+  veil(true);
   try { localStorage.setItem('soup.codon', codon); } catch(e){}
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   net.connect(`${proto}//${location.host}/ws/${ROOM}`, codon, {watch:false});
@@ -787,6 +790,24 @@ function drawEdgeFade(g, w, vw, vh){
   if (camX + vw > W - w){ g.fillStyle = r; g.fillRect(W - w, -10, w + 10, H + 20); }
   if (camY < w){ g.fillStyle = t; g.fillRect(-10, -10, W + 20, w + 10); }
   if (camY + vh > H - w){ g.fillStyle = b; g.fillRect(-10, H - w, W + 20, w + 10); }
+}
+/* the loading veil (see game.css): veil(true) shows it; veil(true, true) marks the map as built, and it lifts once the
+   ground around the strand in view is drawn (or after 2.5 s at most). Nothing behind it waits on it */
+let veilState = null;
+function veil(on, built){
+  const v = $('veil');
+  if (!on){ v.hidden = true; v.classList.remove('out'); veilState = null; return; }
+  if (!veilState){ v.hidden = false; v.classList.remove('out'); veilState = {built:false, t0:performance.now()}; }
+  if (built){ veilState.built = true; veilState.tb = performance.now(); }
+}
+function veilTick(){
+  if (!veilState || !veilState.built) { if (veilState && performance.now() - veilState.t0 > 15000) veil(false); return; }
+  const fp = focusP(), h = fp && fp.s.head, now = performance.now();
+  if (h && MAP.world) MAP.warm(h.x, h.y, 12, 1);
+  if ((h && MAP.ready(h.x, h.y, 1)) || now - veilState.tb > 2500){
+    const v = $('veil'); v.classList.add('out'); veilState = null;
+    setTimeout(() => { if (!veilState){ v.hidden = true; v.classList.remove('out'); } }, 550);
+  }
 }
 function drawGoo(camX, camY, vw, vh){
   const list = [];
@@ -1676,6 +1697,7 @@ function start(){
   (function frame(now){
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; W = MAP.W; H = MAP.H;
     if (lookWorld !== !!MAP.world){ lookWorld = !!MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
+    veilTick();
     fpsT += raw; fpsN++; if (fpsT >= 1)   /* real time, so a frame rate under 10 is reported as it is */{ window.__fps = fpsN / fpsT; fpsT = 0; fpsN = 0; watchSpeed(); }
     /* steps of 1/60 s, as in the specimen, so swimming feels the same at any frame rate. When frames are slow, steps of
        up to 1/30 s (the server's rate) and at most three a frame, so a slow device does not spend each frame catching

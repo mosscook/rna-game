@@ -128,17 +128,25 @@ export class GameRoom extends DurableObject {
   toLobby(tell = true, afterRound = false){
     this.lobby = true;
     this.autoAt = this.auto && afterRound ? Date.now() + AUTO_WAIT * 1000 : 0;
+    if (tell) this.broadcast({t:'ld'});
     this.sim.setMinStrands(0);
     this.sim.reset(null, {lobby:true});
     this.sim.start();
     if (tell) this.resync();
   }
   startGame(){
-    this.lobby = false; this.autoAt = 0;
-    this.sim.setMinStrands(MIN_STRANDS);
-    this.sim.reset(null, {world:{size:WORLD_SIZE}});
-    this.sim.start();
-    this.resync();
+    /* pages show "building the soup" first: the message goes out, and the server builds the new map a moment later
+       (building blocks this room, so a message sent just before it would only arrive after) */
+    if (this.starting) return; this.starting = true;
+    this.broadcast({t:'ld'});
+    setTimeout(() => {
+      this.starting = false;
+      this.lobby = false; this.autoAt = 0;
+      this.sim.setMinStrands(MIN_STRANDS);
+      this.sim.reset(null, {world:{size:WORLD_SIZE}});
+      this.sim.start();
+      this.resync();
+    }, 80);
   }
   /* after a new map: everyone gets it, every strand as it is, and the roster */
   resync(){
