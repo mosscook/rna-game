@@ -886,20 +886,18 @@ function drawBases(){
    small crystals twinkle on them, thicker as the mend nears (single player knows how near; in a room it just twinkles).
    When a structure mends, frost blooms over it: six branching arms grow out and melt away, with a ring of sparkle */
 const ICE_COL = '#d8f3ff';
-function crystal(c, x, y, r, a, branch){
-  for (let k = 0; k < 6; k++){
-    const ang = a + k * Math.PI / 3, ex = x + Math.cos(ang) * r, ey = y + Math.sin(ang) * r;
-    c.moveTo(x, y); c.lineTo(ex, ey);
-    if (branch){ const bx = x + Math.cos(ang) * r * 0.55, by = y + Math.sin(ang) * r * 0.55, br = r * 0.32;
-      c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang + 0.7) * br, by + Math.sin(ang + 0.7) * br);
-      c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang - 0.7) * br, by + Math.sin(ang - 0.7) * br); }
-  }
+/* a minimal asterisk: three strokes through the middle (it used to be a detailed snowflake) */
+function crystal(c, x, y, r, a){
+  for (let k = 0; k < 3; k++){ const ang = a + k * Math.PI / 3; c.moveTo(x - Math.cos(ang) * r, y - Math.sin(ang) * r); c.lineTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r); }
 }
 function drawFrost(e, k){
   const grow = Math.min(1, k * 2.2), fade = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55, r = e.r * (0.35 + 0.65 * grow);
   tx.save(); tx.strokeStyle = ICE_COL; tx.lineCap = 'round';
-  tx.globalAlpha = 0.85 * fade; tx.lineWidth = 1.6; tx.beginPath(); crystal(tx, e.x, e.y, r, e.x * 0.01, true); tx.stroke();
-  tx.globalAlpha = 0.5 * fade; tx.lineWidth = 1; tx.beginPath(); crystal(tx, e.x, e.y, r * 0.55, e.x * 0.01 + Math.PI / 6, false); tx.stroke();
+  tx.globalAlpha = 0.85 * fade; tx.lineWidth = 2; tx.beginPath(); crystal(tx, e.x, e.y, r * 0.7, e.x * 0.01); tx.stroke();
+  /* a few small asterisks thrown out around it */
+  tx.globalAlpha = 0.6 * fade; tx.lineWidth = 1.2; tx.beginPath();
+  for (let s2 = 0; s2 < 6; s2++){ const a = s2 * 1.047 + e.y * 0.01, rr = r * (0.75 + 0.35 * grow); crystal(tx, e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, 3 + 2 * fade, a); }
+  tx.stroke();
   /* sparkle on a ring */
   tx.fillStyle = ICE_COL;
   for (let s2 = 0; s2 < 10; s2++){ const a = s2 * 0.628 + e.y * 0.01, rr = r * (1.05 + 0.25 * Math.sin(s2 * 3.1)), tw = 0.5 + 0.5 * Math.sin(k * 20 + s2 * 2);
@@ -914,11 +912,18 @@ function drawIceMending(t){
     const dmg = p.s.functions.filter(f => f.damaged); if (!dmg.length) continue;
     /* how near the mend is: single player knows; a room page just shows the frost */
     const near = !net && p.iceT != null ? Math.min(1, p.iceT / cell.mends) : 0.5;
-    for (const f of dmg) for (let i = f.start; i <= f.end; i += 2){
-      const n = p.s.nodes[i]; if (!n) continue;
-      const tw = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.9), a = (0.15 + 0.6 * near) * tw;
-      if (a < 0.05) continue;
-      tx.globalAlpha = a; tx.beginPath(); crystal(tx, n.x + Math.sin(i * 2.3) * 6, n.y + Math.cos(i * 1.7) * 6, 2.5 + 3 * near, i, near > 0.6); tx.stroke();
+    for (const f of dmg){
+      /* a cold halo over the damaged segment that brightens as the mend nears, and asterisks gathering on it: more,
+         larger and brighter as it goes */
+      const mid = p.s.nodes[Math.round((f.start + f.end) / 2)];
+      if (mid){ const hr = 16 + 10 * near, gr = tx.createRadialGradient(mid.x, mid.y, 0, mid.x, mid.y, hr); gr.addColorStop(0, `rgba(200,236,255,${(0.12 + 0.3 * near).toFixed(3)})`); gr.addColorStop(1, 'rgba(200,236,255,0)'); tx.globalAlpha = 1; tx.fillStyle = gr; tx.beginPath(); tx.arc(mid.x, mid.y, hr, 0, TAU); tx.fill(); }
+      const step = near > 0.6 ? 1 : 2;
+      for (let i = f.start; i <= f.end; i += step){
+        const n = p.s.nodes[i]; if (!n) continue;
+        const tw = 0.5 + 0.5 * Math.sin(t * (3 + 3 * near) + i * 1.9), a = (0.3 + 0.65 * near) * tw;
+        if (a < 0.05) continue;
+        tx.globalAlpha = a; tx.lineWidth = 1 + 0.6 * near; tx.beginPath(); crystal(tx, n.x + Math.sin(i * 2.3) * 7, n.y + Math.cos(i * 1.7) * 7, 2.5 + 3.5 * near, i + t * 0.6); tx.stroke();
+      }
     }
   }
   tx.restore();

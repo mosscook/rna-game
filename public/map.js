@@ -39,6 +39,10 @@ const fbm = (x, y) => (noise(x, y) + 0.5 * noise(x * 2.1, y * 2.1) + 0.25 * nois
 
 /* ---------- state ---------- */
 let grid = null, flows = [], pools = [], springs = [], smokers = [], geysers = [], rafts = [], craters = [], meteors = [], uvFlashes = [];
+/* dents: where meteorites have struck this round, the ground is lowered in a bowl (walls there can be breached), and
+   stays so until the round ends. Sent to every screen (net state 'dn'), so the server and every page agree */
+let dents = [];
+const DENT_DEPTH = 0.24, DENT_RIM = 0.05;
 let lavas = [];   /* active volcanoes: lava pools in vents and calderas, and lava running down the island's channels */
 let raftRoute = null, melted = new Set(), byType = [], tide = 1, clock = 0, iceT = 12, meteorT = 30, uvT = 4;
 const cellIdx = (cx, cy) => cy * GW + cx;
@@ -103,10 +107,12 @@ const MEND_E = 0.62;   /* the generated world's ice mends at this elevation and 
 function generateWorld(s, o){
   const WG = window.WorldGen, size = Math.max(0.4, Math.min(1, o.size || 0.7));
   W = Math.round(BASE_W * size / 100) * 100; H = Math.round(BASE_H * size / 100) * 100; GW = W / CELL; GH = H / CELL;
-  flows = []; pools = []; springs = []; smokers = []; geysers = []; rafts = []; craters = []; meteors = []; uvFlashes = []; LABELS.length = 0;
+  flows = []; pools = []; springs = []; smokers = []; geysers = []; rafts = []; craters = []; meteors = []; uvFlashes = []; dents = []; LABELS.length = 0;
   melted = new Set(); tide = 1; clock = 0; iceT = 12; meteorT = rr(25, 40); uvT = 3; lobby = false; lobbyClumps = []; raftRoute = [];
   world = WG.generate(Object.assign({}, o.settings || {}, {seed:s, W, H, RES:25, scale:size}));
   surf = WG.surface(world); if (Object.keys(look.colours).length || shifting(look)) surf.recolour(look.colours, lowsOf(look));
+  /* the surface's height, with this round's meteorite dents pressed into it */
+  { const raw = surf.elev; surf.elev = (x, y) => { let e = raw(x, y); for (let k = 0; k < dents.length; k++) e = dentAt(dents[k], e, x, y); return e; }; }
   /* a fingerprint of the depth field: the room sends its own, so a browser can tell if it grew a different map */
   worldHash = 0; for (let n = 0; n < world.E.length; n++) worldHash = (worldHash + Math.round(world.E[n] * 1000) * (n % 997 + 1)) % 2147483647;
   const WALL = WG.WALL, G = world.GX, R = world.RES, idAt = (x, y) => world.PIDS[world.pid[Math.min(world.GY - 1, Math.floor(y / R)) * G + Math.min(G - 1, Math.floor(x / R))]];
@@ -221,6 +227,26 @@ const lowTide = () => tide < 0.35;
 const poolAt = (x, y) => pools.find(p => Math.hypot(x - p.x, y - p.y) < p.r * 0.9) || null;
 const saltAt = (x, y) => { const p = poolAt(x, y); return !!(p && p.salt && tide < 0.45); };
 const smokerAt = (x, y, pad) => smokers.find(s => Math.hypot(x - s.x, y - s.y) < s.r + (pad || 0)) || null;
+/* a dent: a smooth bowl DENT_DEPTH deep at its centre, and a low rim just outside that never rises into a wall */
+function dentAt(d, e, x, y){
+  const dx = x - d.x, dy = y - d.y, q = (dx * dx + dy * dy) / (d.r * d.r);
+  if (q >= 1.6) return e;
+  if (q < 1){ const f = 1 - q; return e - DENT_DEPTH * f * f * (3 - 2 * f); }
+  const u = (Math.sqrt(q) - 1) / 0.265, rim = DENT_RIM * Math.sin(Math.PI * Math.min(1, u));
+  return e >= window.WorldGen.WALL - 0.03 ? e : Math.min(window.WorldGen.WALL - 0.03, e + rim);
+}
+/* press a new dent into the ground, and redraw what it touches */
+function addDent(x, y, r){
+  if (!world) return;
+  const d = {x:Math.round(x), y:Math.round(y), r:Math.round(r)}; dents.push(d); redrawAround(d);
+}
+function redrawAround(d){
+  const S = CH * CELL, R = d.r * 1.3;
+  for (let ky = Math.floor((d.y - R) / S); ky <= Math.floor((d.y + R) / S); ky++) for (let kx = Math.floor((d.x - R) / S); kx <= Math.floor((d.x + R) / S); kx++){
+    const k = kx + ',' + ky, c = chunks.get(k); if (c){ chunkBytes -= c.__b || 0; chunks.delete(k); } jobs.delete(k);
+  }
+  mini.dirty = true; over.dirty = true; far.dirty = true; far.job = null; flowCache = null;
+}
 const craterAt = (x, y) => craters.find(c => Math.hypot(x - c.x, y - c.y) < c.r) || null;
 function speedAt(x, y){
   const t = typeAt(x, y);
@@ -352,8 +378,9 @@ function update(dt, ev, heads){
   /* geysers bubble, then burst and fling whatever sits on them toward another pool */
   for (const g of geysers){
     g.t -= dt;
-    if (g.phase === 'wait' && g.t <= 0){ g.phase = 'bubble'; g.t = 1.6; }
-    else if (g.phase === 'bubble' && g.t <= 0){ g.phase = 'burst'; g.t = 0.7; const to = springs[Math.floor(Math.random() * springs.length)]; ev.geyser && ev.geyser(g, to); }
+    /* where it will throw you is chosen when it starts to bubble, so every screen can show it */
+    if (g.phase === 'wait' && g.t <= 0){ g.phase = 'bubble'; g.t = 1.6; const others = springs.filter(s => Math.hypot(s.x - g.x, s.y - g.y) > 300); g.to = (others.length ? others : springs)[Math.floor(Math.random() * (others.length || springs.length))]; }
+    else if (g.phase === 'bubble' && g.t <= 0){ g.phase = 'burst'; g.t = 0.7; ev.geyser && ev.geyser(g, g.to || springs[Math.floor(Math.random() * springs.length)]); }
     else if (g.phase === 'burst' && g.t <= 0){ g.phase = 'wait'; g.t = 9 + Math.random() * 7; }
   }
   /* meteorites: a warning streak, then an impact that wipes out what is nearby and leaves a warm crater full of letters */
@@ -371,7 +398,7 @@ function update(dt, ev, heads){
   }
   for (const m of meteors){
     m.t -= dt;
-    if (m.t <= 0){ craters.push({x:m.x, y:m.y, r:150, age:0, life:90}); ev.meteor && ev.meteor(m); }
+    if (m.t <= 0){ craters.push({x:m.x, y:m.y, r:150, age:0, life:90}); addDent(m.x, m.y, 170); ev.meteor && ev.meteor(m); }
   }
   meteors = meteors.filter(m => m.t > 0);
   /* UV: bright flashes over the shallows, mostly where a strand is swimming there */
@@ -570,6 +597,7 @@ function drawBase(g, camX, camY, vw, vh, t){
      fill that drop like cliff faces */
   const L = world ? parallaxLayers(look) : 0, P = L ? look.gap : 0, cx = camX + vw / 2, cy = camY + vh / 2;
   const hOf = i => Math.pow(i + 1, look.gapCurve || 1), top = L ? hOf(L - 1) : 0;
+  par.cx = cx; par.cy = cy; par.P = P; par.top = top;
   const zOf = depth => 1 / (1 + depth * P);
   const at = (depth, fn) => { const z = zOf(depth); if (z === 1) return fn(); g.save(); g.translate(cx, cy); g.scale(z, z); g.translate(-cx, -cy); fn(); g.restore(); };
   /* the deepest layer looks smallest, so more of the map is needed to fill the view */
@@ -631,6 +659,14 @@ function drawBase(g, camX, camY, vw, vh, t){
   }
 }
 const seen = (x, y, pad, camX, camY, vw, vh) => x > camX - pad && x < camX + vw + pad && y > camY - pad && y < camY + vh + pad;
+/* the parallax of the last drawBase, so hazards can be drawn at a depth: deep things (a vent's core, a chimney's floor)
+   sit with the deepest ground, and things on a slope with the ground under them */
+const par = {cx:0, cy:0, P:0, top:0};
+const zAt = depth => 1 / (1 + depth * par.P);
+const proj = (x, y, depth) => { const z = zAt(depth); return {x:par.cx + (x - par.cx) * z, y:par.cy + (y - par.cy) * z, z}; };
+/* how deep the ground is at a point, as a parallax depth: walls at 0, the deepest band at the bottom of the stack */
+const depthAt = (x, y) => { if (!surf) return 0; const e = surf.elev(x, y), WL = window.WorldGen.WALL, lo = window.WorldGen.T[6]; return par.top * Math.max(0, Math.min(1, (WL - e) / (WL - lo))); };
+const smooth01 = u => u * u * (3 - 2 * u);
 function drawOver(g, camX, camY, vw, vh, t){
   /* currents: motes that wink into being somewhere along a stream, drift with it for a few seconds and fade away.
      Stateless: each mote's life is a function of the clock, so nothing is stored and every screen agrees closely enough */
@@ -652,61 +688,141 @@ function drawOver(g, camX, camY, vw, vh, t){
       g.fillStyle = `rgba(${rgb},${(0.55 * fade * fade).toFixed(3)})`; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
     }
   }
-  /* lava: a dark crust, a glowing body and a bright core that streams downhill, with a hot front where it is advancing */
+  /* lava: a vent's core glows from deep down (drawn at the deepest layer, so it sits under the terrain as the view moves),
+     and flows run down the slope as a ribbon that follows the ground under it (each point at its own depth), widening as
+     it goes, with a dark crust, a glowing body, and bright clots carried downhill; a hot front glows while it advances */
   for (const q of lavas){
     const ext = lavaExt(q);
     if (q.kind === 'pool'){
-      const r = q.r0 + (q.r1 - q.r0) * ext; if (!seen(q.x, q.y, r + 60, camX, camY, vw, vh)) continue;
-      const gr = g.createRadialGradient(q.x, q.y, r * 0.2, q.x, q.y, r + 50);
+      const r = q.r0 + (q.r1 - q.r0) * ext; if (!seen(q.x, q.y, r + 80, camX, camY, vw, vh)) continue;
       const br = 0.85 + 0.15 * Math.sin(t * 1.7 + q.ph * 9);
-      gr.addColorStop(0, `rgba(240,150,70,${(0.6 * br).toFixed(3)})`); gr.addColorStop(r / (r + 50) * 0.75, 'rgba(190,62,26,.5)'); gr.addColorStop(r / (r + 50), 'rgba(90,22,12,.45)'); gr.addColorStop(1, 'rgba(90,22,12,0)');
+      /* the core, at the bottom of the stack */
+      const c = proj(q.x, q.y, par.top), cr = r * 0.55 * c.z;
+      const cg = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, cr * 1.8);
+      cg.addColorStop(0, `rgba(255,236,170,${(0.95 * br).toFixed(3)})`); cg.addColorStop(0.35, 'rgba(255,150,60,.8)'); cg.addColorStop(1, 'rgba(160,40,16,0)');
+      g.fillStyle = cg; g.beginPath(); g.arc(c.x, c.y, cr * 1.8, 0, TAU); g.fill();
+      /* the pool's surface: a glow with a dark crust ring, and heat shimmering up from the core to it */
+      const gr = g.createRadialGradient(q.x, q.y, r * 0.3, q.x, q.y, r + 50);
+      gr.addColorStop(0, `rgba(240,140,60,${(0.35 * br).toFixed(3)})`); gr.addColorStop(r / (r + 50) * 0.8, 'rgba(180,56,22,.4)'); gr.addColorStop(r / (r + 50), 'rgba(80,20,10,.45)'); gr.addColorStop(1, 'rgba(80,20,10,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r + 50, 0, TAU); g.fill();
-      g.globalAlpha = 0.3; g.strokeStyle = '#f0a860'; g.lineWidth = 1.5; g.setLineDash([4, 16]); g.lineDashOffset = -t * 8;
-      g.beginPath(); g.arc(q.x, q.y, r * 0.6, 0, TAU); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 1;
-      continue;
+      for (let k = 0; k < 3; k++){
+        const u = (t * 0.3 + k / 3 + q.ph) % 1, p2 = proj(q.x, q.y, par.top * (1 - u));
+        g.globalAlpha = 0.35 * Math.sin(Math.PI * u); g.strokeStyle = '#ffb070'; g.lineWidth = 2; g.beginPath(); g.arc(p2.x, p2.y, r * (0.35 + 0.5 * u) * p2.z, 0, TAU); g.stroke();
+      }
+      g.globalAlpha = 1; continue;
     }
     const b = q.box; if (b[2] < camX - 60 || b[0] > camX + vw + 60 || b[3] < camY - 60 || b[1] > camY + vh + 60) continue;
-    const L = ext * q.total, P = q.pts; let fx = P[0].x, fy = P[0].y;
-    g.beginPath(); g.moveTo(P[0].x, P[0].y);
-    for (let k = 1; k < P.length; k++){
-      if (q.cum[k] <= L){ g.lineTo(P[k].x, P[k].y); fx = P[k].x; fy = P[k].y; continue; }
-      const f = (L - q.cum[k - 1]) / (q.cum[k] - q.cum[k - 1] || 1); fx = P[k - 1].x + (P[k].x - P[k - 1].x) * f; fy = P[k - 1].y + (P[k].y - P[k - 1].y) * f; g.lineTo(fx, fy); break;
+    const P = q.pts, Lx = ext * q.total;
+    if (!q.dep || q.depTop !== par.top){ q.dep = P.map(p => depthAt(p.x, p.y)); q.depTop = par.top; }
+    /* the visible part, each point lifted to its depth */
+    const pts = [];
+    for (let k = 0; k < P.length; k++){
+      if (q.cum[k] <= Lx){ pts.push(proj(P[k].x, P[k].y, q.dep[k])); pts[pts.length - 1].d = q.cum[k]; continue; }
+      const f = (Lx - q.cum[k - 1]) / (q.cum[k] - q.cum[k - 1] || 1), x = P[k - 1].x + (P[k].x - P[k - 1].x) * f, y = P[k - 1].y + (P[k].y - P[k - 1].y) * f;
+      const pp = proj(x, y, q.dep[k - 1] + (q.dep[k] - q.dep[k - 1]) * f); pp.d = Lx; pts.push(pp); break;
     }
+    if (pts.length < 2) continue;
     g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = 'rgba(70,16,9,.5)'; g.lineWidth = q.w * 2 + 10; g.stroke();
-    g.strokeStyle = 'rgba(180,56,24,.5)'; g.lineWidth = q.w * 2; g.stroke();
-    g.strokeStyle = 'rgba(235,120,50,.4)'; g.lineWidth = q.w * 0.9; g.stroke();
-    g.strokeStyle = 'rgba(255,190,110,.45)'; g.lineWidth = 2; g.setLineDash([5, 19]); g.lineDashOffset = -t * 30; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    /* crust, body and core, segment by segment so the ribbon widens downhill */
+    const layers = [['rgba(60,14,8,.55)', 2.2, 10], ['rgba(170,52,22,.55)', 2, 0], ['rgba(240,125,50,.45)', 0.9, 0]];
+    for (const [col, wk, add] of layers){
+      g.strokeStyle = col;
+      for (let k = 1; k < pts.length; k++){ const wd = q.w * (0.75 + 0.6 * pts[k].d / q.total); g.lineWidth = (wd * wk + add) * pts[k].z; g.beginPath(); g.moveTo(pts[k - 1].x, pts[k - 1].y); g.lineTo(pts[k].x, pts[k].y); g.stroke(); }
+    }
+    /* bright clots carried down the flow */
+    const n = Math.max(2, Math.round(Lx / 90));
+    for (let k = 0; k < n; k++){
+      const d = ((t * 38 + k * Lx / n + q.ph * 500) % Lx);
+      let i = 1; while (i < pts.length - 1 && pts[i].d < d) i++;
+      const A = pts[i - 1], B = pts[i], f = (d - A.d) / ((B.d - A.d) || 1), x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f;
+      g.globalAlpha = 0.75; g.fillStyle = '#ffd890'; g.beginPath(); g.arc(x, y, q.w * 0.32 * B.z, 0, TAU); g.fill();
+    }
+    g.globalAlpha = 1;
     /* the front: glows while it advances, dull while it ebbs */
-    const adv = Math.sin(TAU * (clock / q.P + q.ph)) > 0, fr = g.createRadialGradient(fx, fy, 2, fx, fy, q.w * 2);
-    fr.addColorStop(0, adv ? 'rgba(250,160,80,.55)' : 'rgba(200,80,40,.25)'); fr.addColorStop(1, 'rgba(200,80,40,0)');
-    g.fillStyle = fr; g.beginPath(); g.arc(fx, fy, q.w * 2, 0, TAU); g.fill();
+    const F = pts[pts.length - 1], adv = Math.sin(TAU * (clock / q.P + q.ph)) > 0, fr = g.createRadialGradient(F.x, F.y, 2, F.x, F.y, q.w * 2.4);
+    fr.addColorStop(0, adv ? 'rgba(255,175,90,.6)' : 'rgba(200,80,40,.25)'); fr.addColorStop(1, 'rgba(200,80,40,0)');
+    g.fillStyle = fr; g.beginPath(); g.arc(F.x, F.y, q.w * 2.4, 0, TAU); g.fill();
   }
   /* craters: a warm rim that cools over time */
   for (const c of craters){
-    if (!seen(c.x, c.y, c.r + 40, camX, camY, vw, vh)) continue;
+    if (!seen(c.x, c.y, c.r + 260, camX, camY, vw, vh)) continue;
     const k = 1 - c.age / c.life;
-    g.globalAlpha = 0.25 * k; g.fillStyle = '#e07a3c'; g.beginPath(); g.arc(c.x, c.y, c.r, 0, TAU); g.fill();
-    g.globalAlpha = 0.6 * k + 0.2; g.strokeStyle = '#6a4a3a'; g.lineWidth = 8; g.stroke(); g.globalAlpha = 1;
+    /* the first moments: a shockwave racing out and embers thrown from the bowl */
+    if (c.age < 1.4){
+      const u = c.age / 1.4, R = c.r * (0.6 + 2.2 * smooth01(u));
+      g.globalAlpha = 0.7 * (1 - u); g.strokeStyle = '#ffd2a0'; g.lineWidth = 10 * (1 - u) + 2; g.beginPath(); g.arc(c.x, c.y, R, 0, TAU); g.stroke();
+      g.fillStyle = '#ffb36a';
+      for (let e = 0; e < 14; e++){ const a = hash(e, Math.round(c.x)) * TAU, d = c.r * (0.4 + 1.6 * smooth01(u) * (0.6 + 0.6 * hash(e, 7))); g.globalAlpha = 0.9 * (1 - u); g.fillRect(c.x + Math.cos(a) * d - 2, c.y + Math.sin(a) * d - 2, 4, 4); }
+    }
+    /* the bowl, warm at first and cooling */
+    const gr = g.createRadialGradient(c.x, c.y, c.r * 0.1, c.x, c.y, c.r);
+    gr.addColorStop(0, `rgba(240,130,60,${(0.4 * k).toFixed(3)})`); gr.addColorStop(1, 'rgba(120,50,30,0)');
+    g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(c.x, c.y, c.r, 0, TAU); g.fill();
+    g.globalAlpha = 0.35 * k + 0.12; g.strokeStyle = '#7a5644'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, c.r * 1.05, 0, TAU); g.stroke(); g.globalAlpha = 1;
   }
   /* black smokers: towers pouring black, scalding plumes */
+  /* black smokers: the heat starts at the chimney's floor, deep down, and rises through the layers as rings that grow
+     and cool on the way up (each drawn at its depth, so they slide against one another as the view moves). The damaging
+     area is a clear, solid-edged disc at the top */
   for (const s of smokers){
     if (!seen(s.x, s.y, s.r + 150, camX, camY, vw, vh)) continue;
-    const gr = g.createRadialGradient(s.x, s.y, s.r * 0.2, s.x, s.y, s.r + 90);
-    gr.addColorStop(0, 'rgba(255,110,60,.55)'); gr.addColorStop(s.r / (s.r + 90), 'rgba(140,40,20,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.beginPath(); g.arc(s.x, s.y, s.r + 90, 0, TAU); g.fill();
-    g.fillStyle = '#050505'; g.beginPath(); g.arc(s.x, s.y, s.r * 0.75, 0, TAU); g.fill();
-    for (let k = 0; k < 5; k++){ const a = t * 0.6 + k * 1.3, rr2 = s.r * (0.5 + ((t * 0.4 + k * 0.2) % 1)); g.globalAlpha = 0.5 * (1 - ((t * 0.4 + k * 0.2) % 1)); g.fillStyle = '#111'; g.beginPath(); g.arc(s.x + Math.cos(a) * rr2 * 0.6, s.y + Math.sin(a) * rr2 * 0.6, s.r * 0.35, 0, TAU); g.fill(); }
-    g.globalAlpha = 1; g.strokeStyle = '#ff7a45'; g.lineWidth = 2; g.setLineDash([2, 6]); g.beginPath(); g.arc(s.x, s.y, s.r, 0, TAU); g.stroke(); g.setLineDash([]);
+    const fl = proj(s.x, s.y, par.top);
+    const cg = g.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, s.r * 0.9 * fl.z);
+    cg.addColorStop(0, 'rgba(255,170,90,.85)'); cg.addColorStop(0.5, 'rgba(220,70,30,.5)'); cg.addColorStop(1, 'rgba(120,20,10,0)');
+    g.fillStyle = cg; g.beginPath(); g.arc(fl.x, fl.y, s.r * 0.9 * fl.z, 0, TAU); g.fill();
+    for (let k = 0; k < 5; k++){
+      const u = (t * 0.45 + k / 5) % 1, p2 = proj(s.x, s.y, par.top * (1 - u)), w = 1 - u;
+      g.globalAlpha = 0.55 * Math.sin(Math.PI * Math.min(1, u * 1.2)) * (0.4 + 0.6 * w); g.strokeStyle = u < 0.5 ? '#ffb070' : '#ff6a3c'; g.lineWidth = 2 + 3 * w;
+      g.beginPath(); g.arc(p2.x, p2.y, s.r * (0.3 + 0.55 * u) * p2.z, 0, TAU); g.stroke();
+    }
+    /* the black plume at the top */
+    for (let k = 0; k < 4; k++){ const a = t * 0.6 + k * 1.6, u = (t * 0.4 + k * 0.25) % 1, rr2 = s.r * (0.4 + u * 0.8); g.globalAlpha = 0.45 * (1 - u); g.fillStyle = '#0c0c0c'; g.beginPath(); g.arc(s.x + Math.cos(a) * rr2 * 0.5, s.y + Math.sin(a) * rr2 * 0.5, s.r * 0.3, 0, TAU); g.fill(); }
+    /* where it burns: a red disc with a solid edge that throbs a little */
+    const th = 0.5 + 0.5 * Math.sin(t * 4 + s.x);
+    g.globalAlpha = 0.14 + 0.06 * th; g.fillStyle = '#ff4a2a'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, TAU); g.fill();
+    g.globalAlpha = 0.75 + 0.2 * th; g.strokeStyle = '#ff6a3c'; g.lineWidth = 2.5; g.stroke(); g.globalAlpha = 1;
   }
   /* geysers: steam, bubbling, then a burst */
+  /* geysers: a vent in the hot-spring floor with bubbles rising from it, faster as the burst nears. While it bubbles, a
+     dotted arc shows where it will throw whatever sits on it; then the burst */
   for (const q of geysers){
-    if (!seen(q.x, q.y, q.r + 60, camX, camY, vw, vh)) continue;
+    if (!seen(q.x, q.y, q.r + 60, camX, camY, vw, vh) && !(q.phase === 'bubble' && q.to)) continue;
     const bub = q.phase === 'bubble', bur = q.phase === 'burst';
-    g.globalAlpha = bur ? 0.6 : bub ? 0.35 + 0.25 * Math.sin(t * 20) : 0.18; g.strokeStyle = '#d8f4f2'; g.lineWidth = bur ? 6 : 2;
-    g.beginPath(); g.arc(q.x, q.y, bur ? q.r * (1.2 - q.t) : q.r * 0.6, 0, TAU); g.stroke();
-    if (bur){ g.fillStyle = '#e8fbfa'; g.globalAlpha = 0.25; g.beginPath(); g.arc(q.x, q.y, q.r * 1.3, 0, TAU); g.fill(); }
+    const v = proj(q.x, q.y, par.top * 0.6);
+    g.globalAlpha = 0.8; g.fillStyle = '#0a1616'; g.beginPath(); g.arc(v.x, v.y, q.r * 0.28 * v.z, 0, TAU); g.fill();
+    g.globalAlpha = 0.55; g.strokeStyle = '#bfeeea'; g.lineWidth = 2; g.stroke();
+    const rate = bub ? 2.4 : bur ? 0 : 0.5, nb = bub ? 9 : 4;
+    for (let k = 0; k < nb && !bur; k++){
+      const u = (t * rate + hash(k, 3)) % 1, a = hash(k, 9) * TAU + t * 0.3, d = q.r * 0.25 * hash(k, 5) * (0.4 + u);
+      const p2 = proj(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, par.top * 0.6 * (1 - u));
+      g.globalAlpha = 0.65 * Math.sin(Math.PI * u); g.strokeStyle = '#e6fbf8'; g.lineWidth = 1.5; g.beginPath(); g.arc(p2.x, p2.y, 3 + 4 * u, 0, TAU); g.stroke();
+    }
+    g.globalAlpha = bub ? 0.4 + 0.3 * Math.sin(t * 16) : 0.22; g.strokeStyle = '#d8f4f2'; g.lineWidth = 2; g.setLineDash(bub ? [] : [6, 10]);
+    g.beginPath(); g.arc(q.x, q.y, q.r * 0.75, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (bub && q.to){
+      /* where it throws you: an arc bowed to one side, dots marching along it */
+      const dx = q.to.x - q.x, dy = q.to.y - q.y, L = Math.hypot(dx, dy) || 1, mx = (q.x + q.to.x) / 2 - dy / L * L * 0.25, my = (q.y + q.to.y) / 2 + dx / L * L * 0.25;
+      g.globalAlpha = 0.55; g.strokeStyle = '#d8f4f2'; g.lineWidth = 3; g.setLineDash([2, 14]); g.lineDashOffset = -t * 40; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(q.x, q.y); g.quadraticCurveTo(mx, my, q.to.x, q.to.y); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt';
+      g.globalAlpha = 0.5; g.beginPath(); g.arc(q.to.x, q.to.y, 40, 0, TAU); g.stroke();
+    }
+    if (bur){ const u = 1 - q.t / 0.7; g.globalAlpha = 0.6 * (1 - u); g.strokeStyle = '#e8fbfa'; g.lineWidth = 6; g.beginPath(); g.arc(q.x, q.y, q.r * (0.5 + 0.9 * u), 0, TAU); g.stroke(); g.fillStyle = '#e8fbfa'; g.globalAlpha = 0.25 * (1 - u); g.fill(); }
     g.globalAlpha = 1;
+  }
+  /* the mending ice (the high ice veins, K.BRINE): a quiet cold shimmer, so where healing happens can be read at a
+     glance: in each cell a small asterisk now and then fades in and out. Stateless, like the UV glints */
+  {
+    const cx0 = Math.max(0, Math.floor(camX / CELL)), cx1 = Math.min(GW - 1, Math.floor((camX + vw) / CELL)), cy0 = Math.max(0, Math.floor(camY / CELL)), cy1 = Math.min(GH - 1, Math.floor((camY + vh) / CELL));
+    g.strokeStyle = '#cfeeff'; g.lineWidth = 1.2; g.lineCap = 'round';
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
+      const id = cy * GW + cx; if (grid[id] !== K.BRINE) continue;
+      const per = 4 + hash(id, 11) * 4, ph = (t / per + hash(id, 12)) % 1; if (ph > 0.3) continue;
+      const cyc = Math.floor(t / per + hash(id, 12)), a = Math.sin(Math.PI * ph / 0.3), x = (cx + hash(id, cyc * 5 + 1)) * CELL, y = (cy + hash(id, cyc * 5 + 2)) * CELL, r = 3 + 2 * a;
+      g.globalAlpha = 0.4 * a; g.beginPath();
+      for (let k = 0; k < 3; k++){ const an = k * Math.PI / 3 + hash(id, 13); g.moveTo(x - Math.cos(an) * r, y - Math.sin(an) * r); g.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); }
+      g.stroke();
+    }
+    g.globalAlpha = 1; g.lineCap = 'butt';
   }
   /* pumice rafts: foamy rings with gaps, shelters that drift on the gyre */
   for (const r of rafts){
@@ -837,7 +953,8 @@ function drawMinimap(g, x, y, w){
    The terrain itself comes from the seed (generate is deterministic), so only what changes during a round is sent. */
 const r2 = v => Math.round(v * 100) / 100, PHC = {wait:'w', bubble:'b', burst:'x'};
 function netState(){
-  return {c:r2(clock), r:rafts.map(r => [Math.round(r.u * 1e5) / 1e5, r2(r.rot)]), g:geysers.map(g => [PHC[g.phase], r2(g.t)]),
+  return {c:r2(clock), r:rafts.map(r => [Math.round(r.u * 1e5) / 1e5, r2(r.rot)]), g:geysers.map(g => [PHC[g.phase], r2(g.t), g.to ? springs.indexOf(g.to) : -1]),
+          dn:dents.map(d => [d.x, d.y, d.r]),
           cr:craters.map(c => [Math.round(c.x), Math.round(c.y), c.r, r2(c.age), c.life]), m:meteors.map(m => [Math.round(m.x), Math.round(m.y), r2(m.t), m.r]),
           uv:uvFlashes.map(u => [Math.round(u.x), Math.round(u.y), Math.round(u.r), r2(u.t)]), melt:[...melted]};
 }
@@ -846,7 +963,9 @@ function applyNet(st){
   if (!st || !grid) return;
   clock = st.c; tide = 0.5 + 0.5 * Math.cos(clock * TAU / 80);
   st.r.forEach((v, i) => { const r = rafts[i]; if (r){ r.u = v[0]; r.rot = v[1]; } }); placeRafts(0);
-  st.g.forEach((v, i) => { const g = geysers[i]; if (g){ g.phase = PH[v[0]] || 'wait'; g.t = v[1]; } });
+  st.g.forEach((v, i) => { const g = geysers[i]; if (g){ g.phase = PH[v[0]] || 'wait'; g.t = v[1]; g.to = v[2] >= 0 ? springs[v[2]] : null; } });
+  /* dents the server pressed in since the last update (or all of them, joining mid-round) */
+  if (st.dn && st.dn.length > dents.length) for (const v of st.dn.slice(dents.length)) addDent(v[0], v[1], v[2]);
   craters = st.cr.map(v => ({x:v[0], y:v[1], r:v[2], age:v[3], life:v[4]}));
   meteors = st.m.map(v => ({x:v[0], y:v[1], t:v[2], r:v[3]}));
   uvFlashes = st.uv.map(v => ({x:v[0], y:v[1], r:v[2], t:v[3]}));
