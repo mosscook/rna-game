@@ -310,3 +310,38 @@ What stood out on #7's branch:
 - **Lift the Cleaver instead** (now the lowest share, 48–50%). Its `plan` ignores grudge, though grudge is in its `likedBy`. Run 7 found that helping cutters directly costs caution, so pair a Cleaver change with something for caution.
 - The lagoon home is lowest on every branch this run (9.6–9.9 against 10.4–10.9 for the others).
 - The Self-cutter is still at 2% (a design call; see run 6).
+
+## 2026-11-29 — run 9 (scheduled)
+
+**Baseline (main @ 79e9957, world 0.7, seeds 1000–1079).** Main hasn't changed since run 8. The baseline and #7's branch both replayed exactly: main 76.4 (traits 0.31, homes 0.08, segments 0.28, one-use 0.38), #7 83.4.
+
+Open evolve PRs at start: #1, #2, #3 and #7. That's 4, so this run could open one. No review comments from Moss.
+
+**Correction to run 8.** The recipe the game plays (recipe mode, `parseRecipes`) reads cores generically from `segments.js`. The hard-coded 7-letter window (`recipeAt`, `MOTIFS`) belongs to parts mode only, which already has its own motifs: the Repairer is GAC there and ACU in the game. So a longer Joiner needs only a one-line `segments.js` change, and parts mode keeps working as before.
+
+**Ideas tried**
+
+1. **Joiner recipe 7 → 9 letters** (`segments.js` core `GGA` → `GGAGA`). Result: **better**. PR: https://github.com/mosscook/rna-game/pull/8 (against main).
+   - +7.3 (1.0 to 13.0), index 83.7.
+   - Segments 0.28 → 0.13. Joiner 63 → 51%, level with Membrane (51%) and Detector (50%). Cleaver is now the lowest at 44%.
+   - Traits 0.31 → 0.27 (curiosity 5.8 → 5.3), homes 0.08 → 0.17, one-use 0.38 → 0.28 (Repairer 21%).
+   - Winner / median 18.1 / 10.6 (−12% / −4.5%). Ties for first 11% → 19%. Joins per round 5.3 → 3.7. Joiner as the first segment fell 33 → 26%.
+2. **Joiner recipe 7 → 8 letters** (core `GGAA`), the milder version. Result: **no clear change**, +4.4 (−0.8 to 9.5). Joiner at 57%, winner 19.7. Not pushed.
+3. **Idea 1 stacked on #7** (branch `evolve/2026-11-29-joiner-9-on-membrane`, pushed, not opened because of the one-PR limit). Result: **better**.
+   - Against main: **+14.6 (8.1 to 19.5)**, index 91.0, the best yet. Against #7: +7.6 (1.4 to 12.4).
+   - Segments 0.07 (shares 51 / 47 / 51 / 50%), one-use 0.03 (Repairer 28%), traits 0.19. Homes 0.27 is the weak part: chimneys 8.5 against island 10.3.
+   - Winner / median 18.6 / 10.2. Ties 18%.
+   - #8's body describes it. If #7 and #8 both merge, re-record the fingerprint (it's the only conflict).
+
+**Notes**
+
+- Runs took about 7 minutes alone and about 9–10 with two side by side.
+- `evolve-out` files are reusable while main's fingerprint matches 79e9957.
+- Open evolve PRs are now 5 (#1, #2, #3, #7, #8), so **the next run can't open a PR** until Moss closes some. #1–#3 are superseded by #7.
+
+**New ideas for later runs**
+
+- **Homes are now the biggest loss** on the stack (0.27): chimney-home bots average 8.5. Look at what chimney homes are short of once the Joiner costs more. Is it travel to fragments, or the letter mix for GGAGA (G-heavy)?
+- **Cleaver is the lowest core share** (44–47%). Run 8's idea still stands: its `plan` ignores grudge, which is in its `likedBy`. Pair it with something for caution (caution's score fell 9.7 → 8.5 on #8).
+- **Ties for first are up to 18–19%.** Scores cluster now that Joiner piracy pays less. Check whether winners cap out by holding every kind (IDEAS #7).
+- If #8 merges, the 8-letter Joiner may be worth a retest on top of #7 as a gentler option, but expect no gain over 9 letters.
