@@ -284,6 +284,8 @@ function travelSpot(p, need){
 function preyValue(p, info, o, d){
   const m = p.mind, tr = m.traits;
   if (o.inv > 0 || o.fling) return null;
+  /* a strand with fewer than two folded segments (a newcomer with just its Mover) is never hunted, not even for its tail */
+  if (o.s.segments.length < 2) return null;
   const fl = o.s.functions, tailN = o.s.tail.length, from = o.s.length - tailN;
   let node = null, v = 0;
   /* a damaged function cuts in one more hit and leaves a fragment behind */

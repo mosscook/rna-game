@@ -33,7 +33,7 @@ A last card covers what the lesson didn't show: scoring, the other segments, bot
 
 ## Lobby
 
-A room opens in a lobby: a mini version of the generated world (a small two-impact lagoon with three ring mounds, rosettes and a highland rim, 0.4 of the classic map across), drawn in the world's look, with clumps of letters that keep refilling, and no bots, hazards, fragments, cuts or clock. Players can practise collecting and folding while everyone arrives. The host, whoever has been in the room longest (a Spectate tab counts, so a teacher at the projector can host), sees **Start game**; everyone else sees who they are waiting for. Start moves everyone to a fresh map with fresh strands, and bots fill the empty seats. After the results screen the room goes back to the lobby for the host to start the next round, unless the host ticked **Auto-start next rounds**: then the lobby counts down 10 seconds and starts by itself (the host can still start sooner). The minimap shows the whole mini world while in the lobby, and humans start one per mound. If the host leaves, whoever has been there next longest takes over.
+A room opens in a lobby: a mini version of the generated world (a small two-impact lagoon with three ring mounds, rosettes and a highland rim, 0.4 of the classic map across), drawn in the world's look, with clumps of letters that keep refilling, and no bots, hazards, fragments, cuts or clock. Players can practise collecting and folding while everyone arrives. The host, whoever arrived first (a Spectate tab counts, so a teacher at the projector can host), sees a single **Start game** button at the top; everyone else sees "Lobby" on the clock. Start moves everyone to a fresh map with fresh strands, and bots fill the empty seats. On the results card the host has **Start new game** (straight to a fresh map), **Return to lobby** and an **Auto-start next rounds** box; if they do nothing, the room goes back to the lobby after the results. With auto-start on, the lobby counts down 10 seconds on the Start button and the clock, then starts by itself (the host can still start sooner). In single player the results card has **Start new game** and **Back to start**. The minimap shows the whole mini world while in the lobby, and humans start one per mound. Host stays with the host's tab: a refresh or a dropped connection keeps it for 30 seconds (others see "the host (reconnecting)"), and only after that does it pass to whoever has been there longest. The room's first host also gets a key, kept in that browser for that room, so coming back later in a new tab (or after a closed lid) takes host back. The key lasts as long as the room does: once everyone has left for 30 seconds, the next class starts fresh. If a student got there first, the teacher opens the room with **`?host=<any word>`** (for example `rna.game/bio3?host=owl-tree`): the first word used in a room becomes its host word, and any tab that brings it takes host. The page removes the word from the address bar straight away, so it never shows on the projector, and keeps it in that browser for that room. A different word is turned down. A bare `?host` does nothing, since any student could type it.
 
 ## Speed on slow devices
 
@@ -105,7 +105,7 @@ Patterns are laid on in one pass, about 20 ms, so they are on for everyone, room
 
 `node tools/mapsheet.mjs --out sheet.png` draws 12 seeds side by side with no browser (`--places` for a close-up of each place, `--swatches` for the pattern library, `--set '{"layout":"strait"}'` for any setting). `node tools/mapstats.mjs --n 200` reports failed checks, regrown maps and build times over many seeds. The pictures in `docs/mapgen/` were made this way.
 
-**Fallback:** the old painted map is still there. In a room, the host ticks **Classic map** in the lobby, or opens the room with `?map=classic`. Solo play takes `?map=classic` too. Use it if the world runs slowly on a device.
+**Fallback:** the old painted map is still there. In a room, the host opens the room with `?map=classic`. Solo play takes `?map=classic` too. Use it if the world runs slowly on a device.
 
 The world's places reuse the classic map's ground types:
 
@@ -181,9 +181,55 @@ Free letters don't last forever, as real nucleotides break down in water (hydrol
 
 Recommended set: `?lens=motes,vignette,rim,bokeh,soft,scale`.
 
+## Sound
+
+Sound is **off** until someone presses the **♪** button in the bottom bar (or M). A room of 30 laptops without headphones should be silent unless the teacher wants otherwise, and browsers refuse to start audio before a tap or key press anyway. Once on, it starts quiet, and a slider beside the button sets how loud. Both choices are remembered on that device. Pressing ♪ plays one letter sound, so you hear at once that it is on and how loud.
+
+A good classroom setup is one sound source: open the room on the projector with **Spectate**, and switch sound on there only. A watching tab hears the strand it follows.
+
+There are no audio files. Each sound is a few lines of arithmetic in `public/sfx.js`, made once into a small buffer when sound is first switched on. The palette is wet and a little eerie, built from five ingredients: **squelch** (noise and low pulses through a ringing filter that slides down for a squish, up for a slurp), **rasp** (a throaty creak, irregular clicks through two formants, like vocal fry or a hinge), **stick** (tiny tacky pops, like velcro or a wet tongue), **gurgle** (clumps of bubble chirps over a wobbling glug) and **eerie** notes (two sines a hair apart that beat, with a stray overtone and a sag in pitch). Notes stay in one five-note scale (D E F♯ A B).
+
+| Sound | When |
+|---|---|
+| Letter picked up | Each letter: a wet plip that slurps up. One sound at four pitches: the letters that pair are a fifth apart (A with U, G with C), and the bigger molecules (A and G) are the lower notes |
+| Letter dropped or lost | A sticky peel and a squish: drop, or loose letters knocked or burned off |
+| Fold | A gooey schlorp, then a three-note chord of eerie notes, different for each segment type; a lucky mistake bubbles up after it. Junk is a raspy croak |
+| Damage taken, Burned | A raspy crunch with crackle; a sizzle of pops and hiss when it was lava or a smoker's heat |
+| Cut | A wet tear (pops racing apart, a squelch, a low note that sags). Your own Cleaver cutting someone is a quick shlick; a creak that rises says it has grown back |
+| Fragment taken on | A long slurp and a sticky gloop as it latches on |
+| Repairer sets off, mended, mended by the ice | Chittering and bubbles; a soft glurp and a note; a glassy creak with crystal ticks |
+| Strand falls apart, a new core forms | A long gurgling dissolve under a groan; a soft swell and a pop |
+| Close to a smoker or lava | Deep bubbling and crackle, at most every 2.5 seconds |
+| UV flash coming, UV flash | Two beating pings when the warning ring appears and again just before the flash. Never earlier than the ring on screen (1.8 s, or 4.5 s with a Detector) |
+| Meteorite coming, lands | A falling moan when it appears and again in the last second; a thump, crunch and long gurgle |
+| Geyser | Gurgling before it bursts, then a whoosh |
+| Round starts, 30 seconds left, round over | Short motifs in eerie notes |
+| Around you | Every few seconds, a quiet sound of the place your strand is in, in three takes so it never loops: sloshing and gurgles in the lagoon, dry crackle and breath on the highlands and clay, glugs and distant crackle on the island, bubbling vents and a metal creak in the chimneys, creaks and crystal ticks in the ice, distant moans in open water, and running gurgle when you are in a current |
+
+**Yours and theirs.** Sounds are for the strand on screen (yours, or the one you are watching). Other strands' hits, cuts, folds and deaths use the same sounds at half level or less, fading with distance (half again at 420 px, nothing past 1500 px) and panned left or right. Flashes, impacts and geysers are full level at their centre and fade the same way. Warnings are full level when you are inside the danger and fade with distance from its edge.
+
+**What it costs.**
+
+- Download: `sfx.js` only, about 12 KB gzipped (34 KB as written, much of it comments). Memory: 52 buffers, about 62 seconds of sound, about 5.8 MB, and only once sound has been switched on.
+- With sound off there is no audio device, no buffers, and one `if` a frame.
+- With sound on, the page compares your strand with how it was when the game says it changed (and twice a second besides), and reads the hazard lists five times a second. A frame where nothing happened costs about a microsecond. Nothing is allocated per frame.
+- At most 6 sounds play at once. When all are busy, a warning may take over the least important voice (with an 8 ms fade, so no click), and anything less important is dropped. The same sound will not start again within its `gap` (70 ms for letters), so a burst merges into one.
+- Everything passes through one soft ceiling, so however many sounds pile up the output bends instead of clipping and never passes 0.8 of full scale.
+- After 20 seconds of silence, or when the tab is hidden or sound is switched off, the audio device is let go; it wakes on the next sound.
+
+**How it knows what happened.** `sfx.js` never asks the sim and the sim never hears about sound, so the game plays exactly the same with it on or off (`npm test` checks this, and `npm run fingerprint` is unchanged). It works from what the page can already see: your strand compared with a moment ago (a longer tail is a pickup, new folded segments are a fold, more damaged segments is damage, a resting Cleaver is a cut you made), the map's lists of meteorites, UV flashes and geysers, and the puffs the page draws for hits, cuts and folds nearby. In a room all of that is already mirrored from the server by `net.js`, so rooms needed no new messages and use no extra bandwidth.
+
+**Tuning.** Every sound is one entry in `SOUNDS` in `public/sfx.js`: `gain` (how loud, 0 to 1), `prio` (3 warnings, 2 yours, 1 scenery), `gap`, `len`, `muffle` and `make`, the recipe. Three ways to hear and adjust them:
+
+- **The sound lab**, `/lab/sfx.html`: every sound with a play button, a picture of its shape and pitch, its variants, and a loudness slider.
+- **The dev panel** (`?dev`, **Sound**): the same sliders in the game, a master trim, Play all, and Copy settings. Changes are remembered on that device and ride in **Copy all settings**. To make a value everyone's default, put it in `SOUNDS`.
+- `node tools/sfxwav.mjs` prints each sound's length, level and where its energy sits (small laptop speakers play little below 250 Hz, so every sound keeps most of its energy between 250 Hz and 4 kHz). `--each out/` writes a WAV of each; `--medley docs/sfx/medley.wav` writes them all in a row. `docs/sfx/sheet.png` is a picture of the lab.
+
+To add a sound: add an entry to `SOUNDS`, then call `sfx.play('name')` where the ear decides (`diff`, `hazards`, `round` or `fx` at the bottom of `sfx.js`). `node test/sfx.mjs` holds every sound to the rules (soft start, ends in silence, not harsh, plays on small speakers) and plays a round to check the ear hears a pickup for each letter and a fold for each fold.
+
 ## Watching
 
-Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move between them, **Tour** moves on every 15 seconds, and × (or Esc) goes back to your own strand. While you watch, your strand waits where it is and can still be hit. The bar shows each strand's score, its place, and what a bot is thinking.
+Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move between them, **Tour** moves on every 15 seconds, the corners button (or G) pulls back to show the **whole map** (in a room the server then sends that tab every strand, not just the ones nearby), and × (or Esc) goes back to your own strand. While you watch, your strand waits where it is and can still be hit. The bar shows each strand's score, its place, and what a bot is thinking.
 
 - **Single-player:** Spectate on the start screen starts a round and tours the bots.
 - **Rooms:** Spectate on the start screen connects with no strand. Watchers aren't counted as players and don't take a seat from a bot, so it suits a projector at the front of the class. Up to 6 watchers per room. The server sends each watcher what is around the strand they follow.
@@ -196,6 +242,8 @@ Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move
   - `sim.js` runs the game itself.
   - `rna-strand.js` handles strand physics and SVG drawing.
   - `map.js` builds the map from the regions and runs its moving hazards. `bots.js` runs the bot players, and `net.js` is the multiplayer client.
+  - `sfx.js` makes and plays the sound effects (see Sound). The server does not load it.
+  - `ui/` is the interface's look: tokens, shared pieces, the game screen's layout, and the Interface knobs (see Interface).
 - **`src/worker.js`**: serves the page and sends each room's WebSocket (`/ws/<room>`) to that room's Durable Object.
 - **`src/room.js`**: one Durable Object per room name. It runs `sim.js` for everyone in the room at 30 steps a second and sends each player only what is near them. A room starts in the lobby; the host starts each round (10 minutes of play, then 15 seconds of results, then back to the lobby). Bots keep at least 10 strands in a room, and each room holds up to 12 players. If a player drops out, their strand waits 30 seconds so a refreshed tab gets it back. Once a room is empty for 30 seconds it stops and costs nothing.
 - **`src/game.js` and `src/dom-shim.js`**: let the browser files run on the server, where nothing is drawn.
@@ -236,9 +284,34 @@ In `public/biomes.js`:
 
 Moving hazards (the tide, geysers, shifting ice, meteorites, UV flashes, rafts) still live in `map.js`.
 
+## Interface
+
+Everything the player sees that isn't the soup (the HUD, buttons, panels, sheets, bars, the dev panel) is styled from `public/ui/`, and every value in it comes from one file:
+
+| File | What's in it |
+|---|---|
+| `ui/tokens.css` | Every colour, size and shape, as CSS variables. Six **knobs** at the top that a lot follows (size, roundness, outline weight, panel solidity, outline strength, shadow), then the **theme** (text, panels, outlines, the accent, warning, fonts), then the **scales** (type sizes, corner radii, control heights, shadows, layers). The map's palette is at the bottom. |
+| `ui/components.css` | The shared pieces, one class each: `.float` (a panel over the soup), `.btn` (`.sm`, `.go`, `.pulse`, `aria-pressed`), `.x`, `.alt`, `.tag`, `.meta`, `.dot`, `kbd`, `.overlay` and `.sheet`, `.toast`, and `.tool` (the dense knob panel: slider rows, colour pickers, sections). |
+| `ui/game.css` | Where pieces sit on the game screen, and the pieces only this game has: HUD, recipe tracker and list, letter slots, segments, start choices, codon names, scores, the coach, and the microscope lens. |
+| `ui/ui.js` | The Interface knobs (`window.SoupUI`). Each knob moves one variable from `tokens.css`. |
+
+![The interface lab](docs/ui/lab.png)
+
+**Changing the look.** Open `/lab/ui.html` (or the **Interface** section of `?dev`, which is the same panel over the real game). The lab shows every piece in small copies of the game screen over a busy, bright or dark soup, every state of every piece, and the tokens as they are now. Moving a knob changes the look at once, here and in the game, on that device only (it's remembered in the browser, like the map look). The presets are starting points: **wireframe** (square corners, thinner glass, mono titles), **projector** (30% bigger, solid panels) and **high contrast**. To make a change everyone's, press **Copy as CSS** and paste the lines into `:root` in `tokens.css`, or hand them to Claude. **Copy settings** gives JSON instead, which the dev panel's **Paste settings** takes.
+
+**The size knob** scales every floating piece together (CSS `zoom`), for a projector (about 1.3) or a cramped screen (below 1). Above 1 the action bar no longer fits across a phone. **Roundness** at 0 gives square corners everywhere. Fonts are the device's own; nothing loads from other sites.
+
+**Adding to the interface.**
+
+- Use a token for every colour and every value on a scale. A new value goes into `tokens.css` first. `components.css` may not contain raw colours, and `game.css` only between its `raw-colours` markers (the lens is optics, not interface).
+- A piece that more than one screen could use goes in `components.css`; a piece only the game has goes in `game.css`. Add it to `/lab/ui.html` too, in every state.
+- To add a knob: put the variable in `tokens.css`, use it, then add a line to `KNOBS` in `ui.js`.
+- `test/ui.mjs` (part of `npm test`) checks that every `var(--…)` used is defined, that every knob moves a real token and every preset names real knobs, the raw-colour rule, and that the page loads the files in order.
+- There's a light theme in `tokens.css` (`<html data-theme="light">`), unused by the game; the lab can switch to it.
+
 ## Dev mode
 
-Add `?dev` to any link (`rna.game/?dev`, `rna.game/period3?dev`). The panel's sections fold open and closed (remembered per browser): **Map look**, **Segments**, **Terrain**, **Microscope effects**, **Test tools** and **Reference**. **Copy all settings** at the top puts every look, segment and terrain setting on the clipboard as one JSON, and **Paste settings** applies one. At the top it shows the frame rate and how long each step and frame take, the counts of strands, letters and fragments, the seed and tide, and the ground type, zone, speed and letter richness under the pointer. **Ground map** (or B) tints every cell by its ground type, with a key.
+Add `?dev` to any link (`rna.game/?dev`, `rna.game/period3?dev`). The panel's sections fold open and closed (remembered per browser): **Map look**, **Interface** (see Interface), **Segments**, **Terrain**, **Microscope effects**, **Sound**, **Test tools** and **Reference**. **Copy all settings** at the top puts every look, interface, segment, terrain and sound setting on the clipboard as one JSON, and **Paste settings** applies one. At the top it shows the frame rate and how long each step and frame take, the counts of strands, letters and fragments, the seed and tide, what the sound is doing (voices in use, sounds played, merged and dropped), and the ground type, zone, speed and letter richness under the pointer. **Ground map** (or B) tints every cell by its ground type, with a key.
 
 **Segments** adjusts each segment type, one at a time (pick it from the row of buttons). Values are grouped into **What it does** (reach, rest and recovery times, bonuses, chances) and **How it looks** (spike lengths when active and resting, chamber size, goo). The Cleaver, for example, has strike reach, rest after a cut, regrow time, the cut-off piece's timings and reach, and spike length active and resting. A changed value is shown in bold with ↺ to put it back, and • marks a changed segment. Changes are remembered on that device. Game values only change single-player games, since a room runs the server's copy. **Copy settings** puts the changes on the clipboard as JSON, to be baked in as the new defaults (in each entry of `segments.js`, or `DEFAULTS` in `rna-strand.js` for the `S.` ones). To make a new value adjustable, add it to the entry's `tune` list (see the top of `segments.js`).
 
@@ -261,7 +334,7 @@ Options: `--rounds 40` (more rounds, less noise), `--seconds 120`, `--seed 7` (r
 
 ## Checking a change
 
-- `npm test` runs before every deploy. It checks that the page scripts parse, checks the registries, and plays a round.
+- `npm test` runs before every deploy. It checks that the page scripts parse, checks the interface system (`test/ui.mjs`), checks the registries, plays a round, and checks the sounds (`test/sfx.mjs`).
 - `npm run fingerprint` plays three rounds with fixed random numbers and compares them with `test/fingerprint.json`. A cleanup that's not meant to change the game must match exactly. A change that is meant to change the game (new rules, new numbers, a new segment or biome) will differ. Play it to check, then record it with `npm run fingerprint -- --save`.
 
 ## Deploying

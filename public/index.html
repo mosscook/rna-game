@@ -4,288 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>RNA Strand Soup v2</title>
-<style>
-:root{
-  /* Layout: the soup fills the whole screen; everything else floats over it, small and out of the way.
-     Same slide-and-stain palette as RNA Fold Lab: brightfield in light, darkfield in dark. */
-  --field:#ECEEF4; --surface:#F9FAFC; --ink:#1D2136; --muted:#596079; --line:#D2D6E2;
-  --stain:#5A3EC8; --stain-soft:#E6E0FB; --warn:#B4501A;
-  --base-a:#17805A; --base-u:#C23548; --base-g:#946200; --base-c:#1C68BD;
-  --pond:#FCFCFE; --vent:#E0703C; --sun:#D9B21C; --flow:#7FA7D9;
-  --ice:#D6ECF7; --ice-edge:#4F90B8; --mg:#7FA36C;
-  --p1:#5B6B8C; --p2:#9A4577; --p3:#2C7F88; --p4:#7B5B45; --p5:#A8641F; --p6:#5B8A2A; --p7:#B8483A; --p8:#7D7740; --p9:#8E4E9E;
-  --h1:#0F8F8F; --h2:#C2410C; --h3:#2563EB; --h4:#B4237A; --h5:#4D7C0F; --h6:#9333EA; --h7:#B45309; --h8:#0E7490; --h9:#BE123C; --h10:#15803D; --h11:#7C3AED; --h12:#A16207;
-  /* the device's own fonts: nothing loads from other sites */
-  --font-display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-  --font-body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-  --font-mono:ui-monospace,'Cascadia Mono','Roboto Mono',Menlo,Consolas,monospace;
-  color-scheme:light;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --field:#0D101C; --surface:#161A2C; --ink:#E7E9F3; --muted:#9BA2BD; --line:#2B3152;
-    --stain:#AC97FF; --stain-soft:#2A2550; --warn:#F09A62;
-    --base-a:#4FD39A; --base-u:#FF7F8E; --base-g:#F2C14E; --base-c:#74B6FF;
-    --pond:#080A14; --vent:#E0703C; --sun:#E3C54A; --flow:#3E5F8F;
-    --ice:#173247; --ice-edge:#86CBEC; --mg:#6F9A5C;
-    --p1:#9FB0D4; --p2:#E58DBB; --p3:#6CCAD3; --p4:#C9A98C; --p5:#E7A35E; --p6:#A9D36E; --p7:#F08A7C; --p8:#C9C38A; --p9:#D39BDE;
-    --h1:#5EEAD4; --h2:#FB923C; --h3:#60A5FA; --h4:#F472B6; --h5:#A3E635; --h6:#C084FC; --h7:#FBBF24; --h8:#22D3EE; --h9:#FB7185; --h10:#4ADE80; --h11:#A78BFA; --h12:#FDE047;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --field:#0D101C; --surface:#161A2C; --ink:#E7E9F3; --muted:#9BA2BD; --line:#2B3152;
-  --stain:#AC97FF; --stain-soft:#2A2550; --warn:#F09A62;
-  --base-a:#4FD39A; --base-u:#FF7F8E; --base-g:#F2C14E; --base-c:#74B6FF;
-  --pond:#080A14; --vent:#E0703C; --sun:#E3C54A; --flow:#3E5F8F;
-  --ice:#173247; --ice-edge:#86CBEC; --mg:#6F9A5C;
-  --p1:#9FB0D4; --p2:#E58DBB; --p3:#6CCAD3; --p4:#C9A98C; --p5:#E7A35E; --p6:#A9D36E; --p7:#F08A7C; --p8:#C9C38A; --p9:#D39BDE;
-    --h1:#5EEAD4; --h2:#FB923C; --h3:#60A5FA; --h4:#F472B6; --h5:#A3E635; --h6:#C084FC; --h7:#FBBF24; --h8:#22D3EE; --h9:#FB7185; --h10:#4ADE80; --h11:#A78BFA; --h12:#FDE047;
-  color-scheme:dark;
-}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--field);color:var(--ink);font:16px/1.4 var(--font-body)}
-h1{font:800 26px/1 var(--font-display);letter-spacing:-.02em;margin:0;text-wrap:balance}
-h2{font:700 15px/1.2 var(--font-display);margin:0;text-wrap:balance}
-p{margin:0}
-ul,ol{margin:0;padding:0;list-style:none}
-button{font-family:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--stain);outline-offset:2px}
-/* floating surfaces: semi-opaque, no blur (blur over a moving canvas is costly on Chromebooks) */
-.pond{position:fixed;inset:0;overflow:hidden;background:var(--pond);
-  --glass:color-mix(in srgb,var(--surface) 86%,transparent);--edge:color-mix(in srgb,var(--line) 80%,transparent)}
-/* hybrid: environment canvas, strand SVG on top of it, then a canvas for names, effects and the minimap */
-#cv,#sv,#top{position:absolute;inset:0;width:100%;height:100%;display:block}
-#sv{pointer-events:none;overflow:hidden}
-#top{touch-action:none;cursor:crosshair}
-/* phones and tablets: no text selection, long-press menus, tap flashes or double-tap zoom while playing (typing fields
-   and the dev panel's text stay selectable) */
-html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-input,textarea,[contenteditable],.dev pre{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-.hud,.trk,.fab,.panel,.acts .btn{background:var(--glass);border:1px solid var(--edge);box-shadow:0 2px 10px rgb(0 0 0 / .18)}
-
-/* top left: time, your complexity, your place, where you are */
-.hud{position:absolute;left:10px;top:10px;display:flex;gap:12px;align-items:center;padding:5px 12px;border-radius:99px;font-size:13px;color:var(--muted);pointer-events:none;max-width:calc(100% - 220px)}
-.hud b{color:var(--ink);font-variant-numeric:tabular-nums}
-.hud #time{font:800 18px/1 var(--font-display)}
-.hud .sc{display:flex;gap:4px;align-items:baseline}
-.hud .sc b{font:800 16px/1 var(--font-display)}
-.hud small{font-size:11px}
-#rank{font-weight:700;color:var(--ink)}
-#zone{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#zone:empty,#rank:empty{display:none}
-
-/* top right: the recipe you are following, compact; tap it to open the full list */
-.trk{position:absolute;right:10px;top:10px;display:grid;justify-items:center;gap:7px;padding:8px 11px;border-radius:10px;cursor:pointer;text-align:center;max-width:calc(100% - 20px)}
-.trk .hd{display:flex;justify-content:center;align-items:baseline;gap:10px;font-size:13px;font-weight:700}
-/* the next letter to collect, as a coloured badge */
-.trk .nx{--c:var(--muted);display:inline-flex;align-items:center;gap:4px;font:700 11px/1 var(--font-body);color:var(--muted)}
-.trk .nx b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--pond);font:800 12px/1 var(--font-mono)}
-.trk .hd .meta{font-weight:400}
-.trk.ready{border-color:var(--stain);box-shadow:0 0 0 2px var(--stain),0 2px 10px rgb(0 0 0 / .18)}
-.trk.ready .go{color:var(--stain)}
-.trk .row{display:flex;gap:6px;align-items:center;justify-content:center}
-.fab{position:absolute;right:10px;top:10px;height:34px;padding:0 12px;border-radius:99px;cursor:pointer;font-size:13px;font-weight:700}
-.fab:hover,.trk:hover{border-color:var(--ink)}
-
-/* the full list slides over the right edge */
-.panel{position:absolute;right:10px;top:10px;bottom:62px;width:min(330px,calc(100% - 20px));border-radius:12px;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
-.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:2px}
-.ph h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.x{width:28px;height:28px;border:0;border-radius:6px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:var(--muted)}
-.x:hover{color:var(--ink);background:var(--stain-soft)}
-
-/* bottom left: actions */
-.acts{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}
-.btn{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--surface);cursor:pointer;font-size:13px;font-weight:700;white-space:nowrap}
-.btn.sm{width:36px;padding:0}
-.btn:hover{border-color:var(--ink)}
-.btn.go,.acts .btn.go{background:var(--stain);border-color:var(--stain);color:var(--surface)}
-.btn.go.pulse{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--stain) 35%,transparent)}}
-.btn[aria-pressed="true"]{background:var(--stain-soft);border-color:var(--stain)}
-kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius:4px;padding:2px 4px;margin-left:6px;opacity:.7}
-
-.toast{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:min(88%,520px);padding:7px 12px;border-radius:8px;
-  background:var(--ink);color:var(--surface);font-size:13.5px;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
-.toast.on{opacity:.92}
-.newver{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;padding:7px 14px;border-radius:99px;border:1px solid var(--line);
-  background:var(--surface);color:var(--ink);font:700 13px/1.2 var(--font-body);cursor:pointer;box-shadow:0 4px 18px rgb(0 0 0/.35)}
-.newver:hover{border-color:var(--ink)}
-/* a room's lobby: who is here, and Start for the host */
-.lobbybar{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 5px 5px 14px;border-radius:99px;z-index:4;
-  background:var(--glass);border:1px solid var(--edge);box-shadow:0 2px 10px rgb(0 0 0 / .18);font-size:13px;color:var(--muted);max-width:calc(100% - 20px)}
-.lobbybar b{color:var(--ink)}
-.lobbybar .btn{height:32px}
-.lobbybar.wait{padding-right:14px}
-.lobbybar .auto{display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap}
-.lobbybar .auto input{accent-color:var(--stain);margin:0}
-@media (max-width:760px){ .lobbybar{top:52px} }
-/* spectating: a bar at the bottom middle with whose view this is */
-.watch{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border-radius:99px;max-width:calc(100% - 20px);
-  background:var(--glass);border:1px solid var(--edge);box-shadow:0 2px 10px rgb(0 0 0 / .18);z-index:4}
-.watch .who{display:grid;padding:0 8px;min-width:0;text-align:center;line-height:1.2}
-.watch .who b{font:700 14px/1.2 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.watch .who small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.watch .btn{height:32px}
-.sheet .alt{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px;justify-self:center}
-.sheet .alt:hover{color:var(--ink)}
-
-/* start and end screens */
-/* the start screen's logo: RNA written by three live strands, GAME in plain type beneath */
-.logo{display:grid;justify-items:center;pointer-events:none;user-select:none}
-.logo svg{width:min(300px,78vw,42vh);height:auto;overflow:visible}
-.logoWord{font:800 clamp(22px,min(6vw,5vh),36px)/1 var(--font-display);letter-spacing:.42em;margin:-6px 0 6px .42em;color:var(--ink);opacity:.92}
-.sheet.start{gap:8px;padding:14px 16px;max-width:400px}
-.sheet.start h2{font-size:17px}
-.sheet.start > p{font-size:13.5px;margin:0}
-.sheet.start .mode{padding:8px 12px}
-.sheet.start .mode b{font-size:16px}
-.sheet.start .mode small{font-size:12px}
-.sheet.start .room{margin:6px 0 2px}
-.sheet.start .fine{margin:0;font-size:11.5px}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;align-content:safe center;gap:4px;padding:16px;background:color-mix(in srgb,var(--pond) 55%,transparent);overflow:auto;z-index:5}
-.sheet{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:440px;display:grid;gap:10px;box-shadow:0 8px 30px rgb(0 0 0 / .25)}
-.sheet h2{font-size:20px}
-.sheet .fine{font-size:12px;color:var(--muted)}
-.sheet ol.steps{display:grid;gap:6px;font-size:14.5px;counter-reset:s}
-.sheet ol.steps li{counter-increment:s;padding-left:26px;position:relative}
-.sheet ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:19px;height:19px;border-radius:50%;background:var(--stain-soft);
-  color:var(--ink);font:700 12px/19px var(--font-mono);text-align:center}
-.codon{display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 0}
-.cd{--c:var(--muted);width:54px;height:62px;border-radius:10px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);font:800 28px/1 var(--font-mono);cursor:pointer}
-.cd:hover{filter:brightness(1.15)}
-.cd.dice{width:44px;height:44px;font-size:20px;border-style:dashed;margin-left:6px}
-.room{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
-.room label{font-weight:700}
-.room .host{font-family:var(--font-mono);color:var(--muted)}
-.room input{font:700 16px/1 var(--font-mono);height:36px;width:13ch;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
-.rank{display:grid;gap:4px;font-size:15px}
-.rank li{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center}
-.rank li.me{font-weight:700}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--c,var(--muted))}
-
-.meta{font:400 11.5px/1.3 var(--font-mono);color:var(--muted);font-variant-numeric:tabular-nums}
-.bA{--c:var(--base-a)} .bU{--c:var(--base-u)} .bG{--c:var(--base-g)} .bC{--c:var(--base-c)}
-.chip{--c:var(--muted);width:19px;height:22px;border-radius:4px;border:1.5px dashed var(--c);color:var(--c);font:700 12px/19px var(--font-mono);text-align:center;opacity:.75}
-
-.board{display:grid;gap:3px;font-size:13px}
-.board li{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}
-.board li.me{font-weight:700}
-.board .n{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
-.rank small.style{display:block;font:400 11px var(--font-body);color:var(--muted)}
-.mine{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
-.brk{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
-.brk h3{margin:0;font:700 12px var(--font-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.seg{padding:2px 7px;border:1.5px solid var(--stain);border-radius:99px;font-weight:600;white-space:nowrap}
-.seg.core{background:var(--stain);color:var(--surface)}
-.seg.dmg{border-style:dashed;color:var(--muted);text-decoration:line-through}
-.seg .st{font:400 10.5px var(--font-mono);margin-left:4px;opacity:.85}
-.recipes{display:grid;gap:4px}
-.rec{width:100%;display:grid;gap:3px;text-align:left;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
-.rec:hover{border-color:var(--ink)}
-.rec[aria-pressed="true"]{border-color:var(--stain);background:color-mix(in srgb,var(--stain-soft) 60%,var(--surface))}
-.rec.ready{border-color:var(--stain);box-shadow:inset 3px 0 0 var(--stain)}
-.rec .hd{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
-.rec .nm{font-weight:700;font-size:13.5px}
-.rec .does{font-size:11.5px;color:var(--muted);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.slots{display:flex;gap:2px}
-/* recipe slots: collected letters are solid in their colour, letters still to come are outlined in it,
-   the next one is larger and pulses; slots for any letter (the stem's first two) are dashed */
-.sl{--c:var(--muted);width:19px;height:22px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--c) 70%,transparent);font:700 12px/19px var(--font-mono);text-align:center;color:var(--c)}
-.sl.gap{margin-left:4px}
-.sl.done{border-color:var(--c);background:var(--c);color:var(--pond)}
-.sl.next{background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:0 0 0 2px var(--ink);transform:scale(1.14);animation:nx 1.1s ease-in-out infinite}
-@keyframes nx{50%{box-shadow:0 0 0 2px var(--ink),0 0 10px 3px color-mix(in srgb,var(--c) 70%,transparent)}}
-.sl.any{border-style:dashed;font-weight:400;font-size:11px}
-/* a wrong letter: still collected, crossed by a red mark */
-.sl.done.miss{background:color-mix(in srgb,var(--c) 45%,var(--surface));color:var(--ink);outline:2px solid var(--warn);outline-offset:1px}
-.trk .off{font:700 11px/1 var(--font-body);color:var(--warn)}
-.seg.weak{border-style:dotted}
-.seg.lucky{border-color:var(--sun);box-shadow:0 0 6px color-mix(in srgb,var(--sun) 60%,transparent)}
-.sl.any.next{--c:var(--ink)}
-/* letter colours, after the slot and chip defaults so they win */
-.sl.bA,.chip.bA,.nx.bA{--c:var(--base-a)} .sl.bU,.chip.bU,.nx.bU{--c:var(--base-u)} .sl.bG,.chip.bG,.nx.bG{--c:var(--base-g)} .sl.bC,.chip.bC,.nx.bC{--c:var(--base-c)}
-/* ?dev: numbers and test buttons for building and balancing the game */
-.dev{position:absolute;left:10px;top:52px;width:300px;max-height:calc(100% - 120px);overflow-y:auto;padding:8px 10px;border-radius:10px;display:grid;gap:6px;z-index:3;
-  background:var(--glass);border:1px solid var(--edge);font:400 11px/1.45 var(--font-mono);color:var(--muted)}
-.dev pre{margin:0;font:inherit;white-space:pre-wrap}
-.dev pre b{color:var(--ink);font-weight:700}
-.dev .row{display:flex;flex-wrap:wrap;gap:4px}
-.dev .btn{height:24px;padding:0 8px;font:700 11px var(--font-body)}
-.dev .legend{display:grid;grid-template-columns:1fr 1fr;gap:1px 8px}
-.dev .legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c);vertical-align:-1px}
-.dev{width:320px}
-.dev details.sec{border-top:1px solid var(--line);padding-top:6px}
-.dev details.sec > summary{cursor:pointer;font:800 11px var(--font-body);text-transform:uppercase;letter-spacing:.07em;color:var(--ink);list-style-position:inside}
-.dev details.sec .body{display:grid;gap:6px;margin-top:6px}
-.dev .lk{display:grid;grid-template-columns:84px minmax(90px,1fr) 34px;align-items:center;gap:6px;font-size:11px;width:100%;box-sizing:border-box}
-.dev .lk input{width:100%;margin:0}
-.dev .lk output{font:11px var(--font-mono);text-align:right;color:var(--ink)}
-.dev .tk{grid-template-columns:minmax(80px,1fr) 52px 18px;row-gap:1px;margin-top:3px}
-.dev .tk span{grid-column:1/-1;line-height:1.25;font-family:var(--font-body)}
-.dev .tk.changed span{color:var(--ink);font-weight:700}
-.dev .tk button{all:unset;cursor:pointer;color:var(--muted);text-align:center;font-size:12px}
-.dev .tk button:hover{color:var(--ink)}
-.dev .tk:not(.changed) button{visibility:hidden}
-.dev .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:4px 0}
-.dev .swatches button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px;border:1px solid transparent;border-radius:6px;font-size:9.5px;color:var(--muted)}
-.dev .swatches button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
-.dev .swatches img,.dev .swatches i{width:100%;aspect-ratio:1;border-radius:4px;image-rendering:pixelated;background:#0c1614;display:block}
-.dev .tuneHead{font:700 10.5px var(--font-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:4px}
-.dev .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:11px}
-.dev .cols label{display:flex;align-items:center;gap:6px}
-.dev .cols input{width:30px;height:20px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
-.dev .note{font-size:11px;color:var(--muted)}
-.dev h3{margin:2px 0 0;font:700 10px var(--font-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-/* the microscope look (lens.js): layers between the strands and the top canvas */
-.lens,.edgeblur{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lens.soft{background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 52%,rgb(0 0 0/.28) 78%,rgb(0 0 0/.62) 100%)}
-.lens.eyepiece{background:radial-gradient(circle farthest-side at 50% 50%,transparent 72%,rgb(0 0 0/.45) 90%,rgb(0 0 0/.9) 99%,#000 100%)}
-.lens.rim::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 66%,rgb(90 200 255/.07) 74%,rgb(255 90 210/.07) 82%,transparent 90%)}
-.lens.eyepiece.rim::after{background:radial-gradient(circle farthest-side at 50% 50%,transparent 80%,rgb(90 200 255/.09) 86%,rgb(255 90 210/.09) 92%,transparent 97%)}
-.lens .grain{position:absolute;inset:-160px;opacity:.07;will-change:transform;animation:grain .6s steps(5) infinite}
-@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-61px,37px)}40%{transform:translate(43px,-89px)}60%{transform:translate(-97px,-23px)}80%{transform:translate(71px,101px)}100%{transform:translate(0,0)}}
-.edgeblur{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
-  -webkit-mask-image:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 60%,#000 92%);mask-image:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 60%,#000 92%)}
-.edgeblur.round{-webkit-mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%);mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%)}
-@media (prefers-reduced-motion:reduce){ .lens .grain{animation:none} }
-/* the start screen: three ways in */
-.modes{display:grid;gap:8px}
-.mode{display:grid;gap:2px;text-align:left;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;font:inherit;position:relative}
-.mode b{font:800 17px/1.2 var(--font-display)}
-.mode small{font-size:12.5px;color:var(--muted)}
-.mode:hover{border-color:var(--ink)}
-.mode.go{background:var(--stain);border-color:var(--stain);color:var(--surface)}
-.mode.go small{color:color-mix(in srgb,var(--surface) 82%,transparent)}
-.mode .tag{display:inline-block;margin-left:8px;vertical-align:2px;font:700 11px/1 var(--font-body);padding:4px 8px;border-radius:99px;background:var(--stain-soft);color:var(--ink)}
-.sheet details{font-size:13.5px}
-.sheet details summary{cursor:pointer;color:var(--muted);font-size:13px}
-.sheet details ol.steps{margin-top:8px}
-/* Learn: the coach card at the top middle, one step at a time */
-.coach{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:start;
-  padding:10px 12px;border-radius:12px;z-index:4;background:var(--glass);border:1px solid var(--edge);box-shadow:0 2px 10px rgb(0 0 0 / .18);font-size:13.5px}
-.coach .n{font:700 11px/1 var(--font-mono);color:var(--muted);padding-top:3px;white-space:nowrap}
-.coach b{font:800 15px/1.2 var(--font-display)}
-.coach p{margin:2px 0 0}
-.coach .note{font-size:12px;color:var(--muted)}
-.coach .tip{font-size:12.5px;color:var(--warn);font-weight:700}
-.coach .alt{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12px}
-.coach.pop{animation:pop .45s ease-out}
-@keyframes pop{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--stain) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
-.hint{animation:pulse 1.2s ease-in-out infinite;border-color:var(--stain)!important}
-@media (max-width:760px){ .coach{top:52px} }
-@media (max-width:760px){ .watch{bottom:56px} }
-@media (max-width:640px){
-  .hud{gap:8px;padding:4px 10px;max-width:calc(100% - 130px)}
-  #zone{display:none}
-  kbd{display:none}
-  .sl,.chip{width:16px;height:20px;font-size:11px;line-height:18px}
-}
-@media (prefers-reduced-motion:reduce){ .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} }
-</style>
+<!-- the interface: tokens (every colour and size), shared pieces, then this screen's layout. ui.js puts back any
+     knobs moved in ?dev → Interface before the first paint. See "Interface" in the README. -->
+<link rel="stylesheet" href="ui/tokens.css">
+<link rel="stylesheet" href="ui/components.css">
+<link rel="stylesheet" href="ui/game.css">
+<script src="ui/ui.js"></script>
 </head>
 <body>
 <div class="pond" id="pond">
@@ -293,12 +17,12 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
   <svg id="sv" aria-hidden="true"></svg>
   <canvas id="top" aria-label="The soup. Your strand swims toward the pointer and collects the letters its head touches."></canvas>
 
-  <div class="hud" aria-live="off"><b id="time">5:00</b><span class="sc"><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
+  <div class="hud float" aria-live="off"><b id="time">5:00</b><span class="sc"><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
 
-  <button class="trk" id="trk" type="button" aria-controls="panel" aria-expanded="false" hidden></button>
-  <button class="fab" id="bRec" type="button" aria-controls="panel" aria-expanded="false">Recipes<kbd>R</kbd></button>
+  <button class="trk float" id="trk" type="button" aria-controls="panel" aria-expanded="false" hidden></button>
+  <button class="fab float" id="bRec" type="button" aria-controls="panel" aria-expanded="false">Recipes<kbd>R</kbd></button>
 
-  <aside class="panel" id="panel" aria-label="Recipes, your strand and scores" hidden>
+  <aside class="panel float" id="panel" aria-label="Recipes, your strand and scores" hidden>
     <div class="ph"><h2>Recipes</h2><button class="x" id="bClose" type="button" aria-label="Close">&times;</button></div>
     <ul class="recipes" id="recipes"></ul>
     <div class="ph"><h2>Your strand</h2><span class="meta" id="mineN"></span></div>
@@ -308,22 +32,24 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
   </aside>
 
   <div class="acts" role="toolbar" aria-label="Actions">
-    <button class="btn" type="button" id="bFold">Fold<kbd>Space</kbd></button>
-    <button class="btn" type="button" id="bDrop">Drop<kbd>X</kbd></button>
-    <button class="btn" type="button" id="bWatch" aria-pressed="false" title="Watch other strands (V)">Watch<kbd>V</kbd></button>
-    <button class="btn sm" type="button" id="bLow" aria-pressed="false" aria-label="Low detail" title="Low detail">Lo</button>
-    <button class="btn sm" type="button" id="bLook" aria-pressed="false" aria-label="Outline map" title="Outline map: black ground with coloured edges, so strands stand out (O)" hidden>&#9711;</button>
-    <button class="btn sm" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
+    <button class="btn float" type="button" id="bFold">Fold<kbd>Space</kbd></button>
+    <button class="btn float" type="button" id="bDrop">Drop<kbd>X</kbd></button>
+    <button class="btn float" type="button" id="bWatch" aria-pressed="false" title="Watch other strands (V)">Watch<kbd>V</kbd></button>
+    <button class="btn sm float" type="button" id="bLow" aria-pressed="false" aria-label="Low detail" title="Low detail">Lo</button>
+    <button class="btn sm float" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
+    <button class="btn sm snd float" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button>
+    <input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden>
   </div>
 
-  <div class="lobbybar" id="lobbyBar" role="status" hidden><span id="lobbyText"></span><label class="auto" id="autoWrap" title="After each round, the lobby counts down 10 seconds and starts the next one"><input type="checkbox" id="autoBox"> Auto-start next rounds</label><label class="auto" id="mapWrap" title="Play the old painted map instead of the generated world, as a fallback (for example if a Chromebook runs slowly)"><input type="checkbox" id="mapBox"> Classic map</label><button class="btn go" type="button" id="bStart">Start game</button></div>
-  <div class="coach" id="coach" role="status" aria-live="polite" hidden><span class="n" id="coachN"></span><div><b id="coachT"></b><p id="coachX"></p><p class="note" id="coachNote"></p><p class="tip" id="coachTip" hidden></p></div><button class="alt" type="button" id="coachSkip">Skip</button></div>
-  <aside class="dev" id="dev" aria-label="Developer tools" hidden></aside>
-  <div class="watch" id="watchBar" role="group" aria-label="Spectating" hidden>
+  <div class="lobbybar" id="lobbyBar" hidden><button class="btn go" type="button" id="bStart">Start game</button></div>
+  <div class="coach float" id="coach" role="status" aria-live="polite" hidden><span class="n" id="coachN"></span><div><b id="coachT"></b><p id="coachX"></p><p class="note" id="coachNote"></p><p class="tip" id="coachTip" hidden></p></div><button class="alt" type="button" id="coachSkip">Skip</button></div>
+  <aside class="dev tool" id="dev" aria-label="Developer tools" hidden></aside>
+  <div class="watch float" id="watchBar" role="group" aria-label="Spectating" hidden>
     <button class="btn sm" type="button" id="wPrev" aria-label="Previous strand" title="Previous (←)">&#9664;</button>
     <span class="who" aria-live="polite"><b id="wName"></b><small id="wNote"></small></span>
     <button class="btn sm" type="button" id="wNext" aria-label="Next strand" title="Next (→)">&#9654;</button>
     <button class="btn" type="button" id="wTour" aria-pressed="false" title="Move to the next strand every 15 seconds">Tour</button>
+    <button class="btn sm" type="button" id="wMap" aria-pressed="false" aria-label="Whole map" title="Whole map (G)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
     <button class="btn sm" type="button" id="wStop" aria-label="Stop watching" title="Back to your strand (V)">&times;</button>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
@@ -339,6 +65,7 @@ kbd{font:700 10px/1 var(--font-mono);border:1px solid currentColor;border-radius
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="lens.js"></script>
+<script src="sfx.js"></script>
 <script>
 (() => {
 'use strict';
@@ -373,18 +100,29 @@ stage.canvasGoo = true;   /* the goo (fill and outline) is drawn on the map canv
 let lowOn = false;   /* low detail (see setLowDetail) */
 const LENS = window.SoupLens.create({pond:$('pond'), under:$('top'), MAP, low:() => lowOn});
 { const q = new URLSearchParams(location.search).get('lens'); if (q != null) LENS.set(q === 'off' ? [] : q.split(',')); }
+/* sound effects (sfx.js): off until the ♪ button turns them on. It only listens to the game, through the hooks below */
+const SFX = window.SoupSfx.create({MAP, SEG:window.SoupSegments});
 let me = null, fx = [], paused = false, clockT = 0;
 let uiDirty = true, pointer = null, showThoughts = true;
 const T = {};
 const sim = window.SoupSim.create({MAP, BOTS, stage, minStrands:10, hooks:{
   say:(p, text) => { if (p === me) say(text); },
-  fx:e => fx.push(Object.assign({t:0}, e)),
-  dirty:p => { if (p === me) uiDirty = true; },
+  fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
+  dirty:p => { if (p === me){ uiDirty = true; SFX.changed(); } },
   end:rows => showEnd(rows),
   tint:col => col === 'stain' ? null : {spine:T[col], goo:T[col]}}});
 /* multiplayer: a page at rna.game/<room> joins that room on the server; the home page is single-player against bots */
 const ROOM = (n => n && !['ws', 'r', 'api', 'privacy', 'about', 'index', 'favicon', 'robots', 'version', 'lab', 'names'].includes(n) ? n : null)(
   ((location.pathname.match(/^\/(?:r\/)?([a-z0-9][a-z0-9-]{0,31})\/?$/i) || [])[1] || '').toLowerCase());
+/* ?host=<word>: the teacher's way to take host. The first word used in a room becomes that room's host word, and any tab
+   that brings it is host. The word is kept in this browser for this room and taken out of the address bar at once, so it
+   never shows on the projector */
+{ const q = new URLSearchParams(location.search);
+  if (ROOM && q.has('host')){
+    const w = (q.get('host') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    try { if (w.length >= 3) localStorage.setItem('soup2.hw:/ws/' + ROOM, w); } catch(e){}
+    q.delete('host'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  } }
 /* after a deploy, offer a refresh. The page asks /version which deploy it was loaded from, then checks again
    every few minutes and whenever the tab comes back into view; in a room the server also says on (re)joining. */
 let VERSION = null;
@@ -408,8 +146,8 @@ document.addEventListener('visibilitychange', checkVersion);
 const net = ROOM && window.SoupNet ? window.SoupNet.create({RS, MAP, stage, version:() => VERSION, hooks:{
   outdated:() => offerRefresh(),
   say:text => say(text),
-  dirty:() => { uiDirty = true; },
-  fx:e => fx.push(Object.assign({t:0}, e)),
+  dirty:() => { uiDirty = true; SFX.changed(); },
+  fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
   end:rows => showEnd(rows),
   welcome:() => { me = net.me; uiDirty = true; camT = null; $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; },
   status:text => { const el = $('netStatus'); if (el) el.textContent = text; else if (text) say(text); },
@@ -421,13 +159,14 @@ const working = p => world.working(p), has = (p, fn) => world.has(p, fn), comple
 const L = {get players(){ return world.players; }, get nucs(){ return world.nucs; }, get frags(){ return world.frags; }};
 
 /* ---------- spectating: the camera follows another strand; your own waits where it is ---------- */
-let watchId = null, tour = false, tourT = 0, watchOnly = false;
+let watchId = null, tour = false, tourT = 0, watchOnly = false, fullMap = false;
 /* whose view the screen shows: the strand being watched, or yours */
 const focusP = () => (watchId != null && L.players.find(p => p.id === watchId)) || me;
 const others = () => L.players.filter(p => p !== me && (!net || net.inRoster(p.id))).sort((a, b) => a.id - b.id);
 function watch(p){
   watchId = p ? p.id : null; tourT = 0;
-  if (net) net.spectate(watchId);
+  if (watchId == null && !watchOnly && fullMap){ fullMap = false; $('wMap').setAttribute('aria-pressed', 'false'); }
+  if (net) net.spectate(watchId, fullMap);
   camT = null;   /* jump straight there */
   $('watchBar').hidden = watchId == null;
   $('bWatch').setAttribute('aria-pressed', watchId != null);
@@ -441,6 +180,14 @@ function cycle(d){
 }
 function stopWatching(){ if (watchOnly) return; tour = false; $('wTour').setAttribute('aria-pressed', 'false'); watch(null); }
 function setTour(on){ tour = on; tourT = 0; $('wTour').setAttribute('aria-pressed', on); }
+/* the whole-map view, while spectating: the camera pulls back to show the entire map (in a room, the server then sends
+   this tab every strand, not just those near the one followed) */
+const watching = () => watchOnly || watchId != null;
+function setFullMap(on){
+  fullMap = !!on && watching(); camT = null;
+  $('wMap').setAttribute('aria-pressed', fullMap);
+  if (net) net.spectate(watchId, fullMap);
+}
 function renderWatch(){
   const p = watchId != null ? focusP() : null; if (!p || p === me) return;
   const rows = world.standings(), rank = rows.findIndex(r => r.p === p) + 1;
@@ -450,6 +197,7 @@ function renderWatch(){
 }
 
 function reset(){
+  if (watchId != null && !watchOnly) stopWatching();   /* a new round starts on your own strand */
   if (net){ showStart(); return; }
   if (!me) me = sim.addHuman('You', 'stain');
   sim.reset(null, WANT_WORLD ? {world:terrainOpt()} : undefined);
@@ -507,7 +255,7 @@ let healthFrames = 0, healthSecs = 0;
 
 /* ---------- ?dev: frame and step times, what is under the pointer, a ground-type map, and (single-player) test buttons ---------- */
 const DEV = new URLSearchParams(location.search).has('dev');
-let devBiomes = false, devFast = 1, stepMs = 0, drawMs = 0, devOpen = {};
+let devBiomes = false, devFast = 1, stepMs = 0, drawMs = 0, devOpen = {}, uiPanel = null;
 try { devOpen = JSON.parse(localStorage.getItem('soup2.devOpen') || '{}') || {}; } catch(e){}
 const BIO = window.SoupBiomes;
 const devCol = i => `hsl(${(i * 137.5) % 360} 75% 55%)`;
@@ -520,9 +268,13 @@ function devSetup(){
   $('dev').innerHTML = `<pre id="devStats"></pre>`
     + `<div class="row"><button class="btn" type="button" id="allCopy">Copy all settings</button><button class="btn" type="button" id="allPaste">Paste settings</button></div>`
     + sec('look', 'Map look', lookPanel(), true)
-    + sec('segs', 'Segments', tunePanel(), false)
-    + sec('terrain', 'Terrain', terrainPanel(), false)
+    /* the interface's look (ui/ui.js): only this device, in a room too */
+    + sec('ui', 'Interface', '', false)
+    /* in a room the server decides how segments behave and what the map is, so these panels would only mislead */
+    + (solo ? sec('segs', 'Segments', tunePanel(), false) : '')
+    + (solo ? sec('terrain', 'Terrain', terrainPanel(), false) : '')
     + sec('lens', 'Microscope effects', `<div class="row">${LENS.ALL.map(k => `<button class="btn" type="button" data-lens="${k}" aria-pressed="${LENS.has(k)}">${k}</button>`).join('')}</div>`, false)
+    + sec('sound', 'Sound', soundPanel(), false)
     + (solo ? sec('test', 'Test tools', `<h3>Add to your strand</h3><div class="row">${seg}</div>`
       + `<h3>Make it happen here</h3><div class="row"><button class="btn" type="button" data-do="frag">Fragment</button><button class="btn" type="button" data-do="meteor">Meteorite</button>`
       + `<button class="btn" type="button" data-do="uv">UV flash</button><button class="btn" type="button" data-do="damage">Damage me</button></div>`
@@ -530,9 +282,11 @@ function devSetup(){
       + `<button class="btn" type="button" data-do="end">End round</button><button class="btn" type="button" id="dBots" aria-pressed="false">No bots</button></div>`, false) : '')
     + sec('ref', 'Reference', `<div class="row"><button class="btn" type="button" id="dBio" aria-pressed="false">Ground map <kbd>B</kbd></button></div>`
       + `<div class="legend" id="devLegend" hidden>${BIO.CELLS.map((c, i) => `<span style="--c:${devCol(i)}">${c.key.toLowerCase()}</span>`).join('')}</div>`
-      + `<h3>Lucky mistakes (answer key)</h3><pre>${lucky}</pre>`, false);
+      /* the answer key only in single player: in a room, ?dev would hand it to a student */
+      + (solo ? `<h3>Lucky mistakes (answer key)</h3><pre>${lucky}</pre>` : ''), false);
   $('dev').addEventListener('toggle', e => { const d = e.target.closest('[data-sec]'); if (!d) return; devOpen[d.dataset.sec] = d.open; try { localStorage.setItem('soup2.devOpen', JSON.stringify(devOpen)); } catch(err){} }, true);
-  wireLookPanel(); wireTunePanel(); wireTerrainPanel(); wireAllSettings();
+  wireLookPanel(); if (solo){ wireTunePanel(); wireTerrainPanel(); } wireSoundPanel(); wireAllSettings();
+  uiPanel = window.SoupUI.wire($('dev').querySelector('[data-sec="ui"] .body'), {say});
   $('dev').hidden = false;
   $('dBio').addEventListener('click', toggleBiomes);
   $('dev').addEventListener('click', e => {
@@ -582,6 +336,7 @@ function renderDev(){
     + `${alive}/${L.players.length} strands · ${L.nucs.length} letters · ${L.frags.length} fragments\n`
     + `seed ${world.seed} · tide ${Math.round(MAP.tide * 100)}% · ${MAP.chunkCount} chunks cached · ${Math.round(cw * dpr)}×${Math.round(ch * dpr)} px\n`;
   if (net) s += `round trip <b>${Math.round(net.rtt * 1000)}</b> ms\n`;
+  { const a = SFX.stats; s += `sound ${SFX.on ? 'on' : 'off'} · ${a.state} · ${a.voices}/${SFX.VOICES} voices · ${a.played} played, ${a.merged} merged, ${a.dropped} dropped\n`; }
   if (fp) s += `${fp === me ? 'you' : fp.name} at ${Math.round(fp.s.head.x)}, ${Math.round(fp.s.head.y)} · ${fp.s.length} letters\n`;
   if (pointer){
     const x = camX + pointer.x / scale, y = camY + pointer.y / scale, c = MAP.cellAt(x, y);
@@ -617,9 +372,20 @@ function showEnd(rows){
   $('sheet').innerHTML = `<h2>${!me ? 'Round over' : place === 1 ? 'Most complex strand in the soup' : 'Time. You placed ' + place + ' of ' + rows.length}</h2>`
     + `<ol class="rank">${rows.map(r => `<li class="${r.p === me ? 'me' : ''}"><span class="dot" style="--c:var(--${r.p.col})"></span><span>${r.p.name}${r.p.isBot ? `<small class="style">${BOTS.describe(r.p)}</small>` : ''}</span><span>${r.score}</span></li>`).join('')}</ol>`
     + (me ? breakdown(rows) : '')
-    + (net ? `<p class="fine">Back to the lobby in a few seconds. ${net.isHost ? 'You start the next round.' : 'The host starts the next round.'}</p>` : `<button class="btn go" type="button" id="again">Play again</button>`);
+    + (!net ? `<div class="endBtns"><button class="btn go" type="button" id="again">Start new game</button><button class="btn" type="button" id="toStart">Back to start</button></div>`
+      : net.isHost ? `<div class="endBtns"><button class="btn go" type="button" id="again">Start new game</button><button class="btn" type="button" id="toLobby">Return to lobby</button></div>`
+        + `<label class="auto" title="After each round, the lobby counts down 10 seconds and starts the next one"><input type="checkbox" id="autoBox"${net.auto ? ' checked' : ''}> Auto-start next rounds</label>`
+        + `<p class="fine">Otherwise the room goes back to the lobby in a few seconds.</p>`
+      : `<p class="fine">Back to the lobby in a few seconds. The host starts the next round.</p>`);
   $('overlay').hidden = false;
-  if (!net){ $('again').addEventListener('click', () => reset()); $('again').focus(); }
+  /* single player: a new game right away, or the start screen. A room's host: a new game for everyone (straight to a new
+     map), or the lobby now. Everyone else waits for the host */
+  if (!net){ $('again').addEventListener('click', () => { reset(); begin(); }); $('toStart').addEventListener('click', () => reset()); $('again').focus(); }
+  else if (net.isHost){
+    $('again').addEventListener('click', e => { e.target.disabled = true; net.start(); }); $('again').focus();
+    $('toLobby').addEventListener('click', e => { e.target.disabled = true; net.lobbyNow(); });
+    $('autoBox').addEventListener('change', e => net.setAuto(e.target.checked));
+  }
 }
 /* the start screen: Play, Spectate or Learn. In a room, Play picks a name and joins, Spectate watches without a strand,
    and Learn runs the lesson on the home page, which ends by sending you back here */
@@ -908,6 +674,8 @@ function readTokens(){
   Object.assign(T, {A:RS.S.cA, U:RS.S.cU, G:RS.S.cG, C:RS.S.cC, spine:RS.S.cSpine});
   for (const [k, v] of [['--base-a', RS.S.cA], ['--base-u', RS.S.cU], ['--base-g', RS.S.cG], ['--base-c', RS.S.cC]]) document.documentElement.style.setProperty(k, v);
 }
+/* the canvas draws names and the minimap in the interface's colours, so re-read them when an Interface knob moves */
+window.SoupUI.onChange(() => { readTokens(); labelCache.clear(); });
 function resize(){
   const r = cv.getBoundingClientRect();
   cw = Math.max(50, r.width); ch = Math.max(50, r.height);
@@ -1109,7 +877,8 @@ function drawIceMending(t){
   tx.restore();
 }
 function draw(t){
-  scale = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
+  const whole = fullMap && watching();
+  scale = whole ? Math.min(cw / W, ch / H) * 0.94 : clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
   /* the camera glides after a point between the head and the middle of the body, like the specimen's */
   const nn = fp.s.nodes; let bx = mh.x, by = mh.y;
@@ -1122,7 +891,8 @@ function draw(t){
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);
   const seen = (x, y, pad) => x > camX - pad && x < camX + vw + pad && y > camY - pad && y < camY + vh + pad;
   /* the ground: cached chunks in view only, then the tide, currents, smokers, geysers, craters and rafts */
-  MAP.drawBase(ctx, camX, camY, vw, vh, t);
+  /* the whole map: one overview picture (the minimap's look, finer) rather than every detailed chunk at once */
+  if (whole) MAP.drawOverview(ctx); else MAP.drawBase(ctx, camX, camY, vw, vh, t);
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
   if (devBiomes) drawBiomes(ctx, vw, vh);
   LENS.drawBack(ctx, camX, camY, cw, ch, scale, t, dpr);
@@ -1155,6 +925,7 @@ function draw(t){
   for (const p of L.players){
     if (!p.alive) continue;
     const h = p.s.head; if (!seen(h.x, h.y, 80)) continue;   /* names off screen are not drawn */
+    if (whole){ label(tx, p.name, h.x, h.y - 14 / scale, T[p.col], 12 / scale); continue; }   /* names stay readable at any zoom */
     if (p.inv > 0 && Math.floor(t * 8) % 2){ tx.beginPath(); tx.arc(h.x, h.y, 9, 0, TAU); tx.lineWidth = 1.5; tx.strokeStyle = T[p.col]; tx.stroke(); }
     label(tx, p.name, h.x, h.y - 18, T[p.col]);
     if (p.isBot && showThoughts && p.ai.label && seen(h.x, h.y, 100)) label(tx, p.ai.label, h.x, h.y - 32, T.muted, 10);
@@ -1175,7 +946,7 @@ function draw(t){
   /* warnings sit above the strands: UV flashes and meteorites, earlier with a Detector */
   MAP.drawWarnings(tx, camX, camY, vw, vh, t, SEG.warnEarly(working(fp)), (text, x, y) => label(tx, text, x, y, T.ink, 13));
   for (const f of L.frags){
-    const h = f.s.head; if (!seen(h.x, h.y, 200)) continue;
+    const h = f.s.head; if (whole || !seen(h.x, h.y, 200)) continue;
     label(tx, f.owner === 0 ? 'your lost piece' : 'fragment', h.x, h.y - 16, T.muted, 12);
   }
   drawIceMending(t);
@@ -1196,6 +967,7 @@ function draw(t){
       tx.beginPath(); tx.moveTo(12, 0); tx.lineTo(-4, -7); tx.lineTo(-4, 7); tx.closePath(); tx.fillStyle = T.stain; tx.fill(); tx.restore();
     }
   }
+  if (whole){ drawStick(); return; }   /* the whole map is on screen: no minimap */
   /* on narrow screens the minimap sits above the action buttons */
   /* the minimap shows the area in play: the lobby's pool, or the whole world */
   const mv = MAP.miniView(), mw = cw < 520 ? 110 : 170, k = mw / mv.w, mhh = mv.h * k, mx = cw - mw - 10, my = ch - mhh - 10 - (cw < 520 ? 50 : 0);
@@ -1301,23 +1073,20 @@ function renderUI(){
 }
 const ORD = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 /* the lobby bar: shown in a room until the host starts the game */
+/* the lobby: just the host's Start button (with the auto-start countdown on it); everyone else sees "Lobby" on the clock */
 function renderLobby(){
-  const on = !!(net && net.lobby && world.state === 'play'), bar = $('lobbyBar');
+  const lb = !!(net && net.lobby && world.state === 'play'), on = lb && net.isHost, bar = $('lobbyBar');
   bar.hidden = !on; if (!on) return;
-  const n = L.players.filter(p => !p.isBot && net.inRoster(p.id)).length;
-  const here = `${n} ${n === 1 ? 'player' : 'players'} here`, left = Math.ceil(net.autoIn);
-  $('lobbyText').innerHTML = left ? `<b>Lobby</b> · ${here} · next round starts in <b>${left}</b>`
-    : net.isHost ? `<b>Lobby</b> · ${here} · practise, then start when everyone is ready` : `<b>Lobby</b> · ${here} · waiting for <b>${net.hostName}</b> to start`;
-  $('bStart').hidden = !net.isHost; $('autoWrap').hidden = !net.isHost; $('autoBox').checked = net.auto;
-  $('mapWrap').hidden = !net.isHost; $('mapBox').checked = net.mapKind === 'classic';
-  if (net.isHost && WANT_CLASSIC && !renderLobby.asked){ renderLobby.asked = true; if (net.mapKind !== 'classic') net.setMap('classic'); }
-  bar.classList.toggle('wait', !net.isHost);
+  const left = Math.ceil(net.autoIn), txt = left ? `Start game (${left})` : 'Start game';
+  if ($('bStart').textContent !== txt) $('bStart').textContent = txt;
+  /* ?map=classic: the host's room plays the old painted map */
+  if (WANT_CLASSIC && !renderLobby.asked){ renderLobby.asked = true; if (net.mapKind !== 'classic') net.setMap('classic'); }
 }
 function renderClock(){
   const s = Math.ceil(world.timeLeft);
-  $('time').textContent = world.lobby ? (lesson ? 'Learn' : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('time').textContent = world.lobby ? (lesson ? 'Learn' : net && net.autoIn ? `Starts in ${Math.ceil(net.autoIn)}` : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   renderLobby();
-  const fp = focusP();
+  const fp = focusP(); if (!fp) return;
   $('score').textContent = complexity(fp);
   const z = fp.alive && !world.lobby ? (ZONE_TEXT[zoneAt(fp.s.head.x, fp.s.head.y)] || '') : '';
   $('zone').textContent = z.split(':')[0];
@@ -1398,6 +1167,73 @@ function drawStick(){
 }
 function togglePause(){ if (net || sim.state !== 'play') return; paused = !paused; $('bPause').setAttribute('aria-pressed', paused); if (paused) say('Paused.'); }
 $('bPause').addEventListener('click', togglePause);
+/* sound: off until someone presses ♪ (or M), and then quiet. The choice and the volume are remembered on that device */
+function syncSound(){
+  const b = $('bSnd'), on = SFX.on;
+  b.hidden = !SFX.supported; b.setAttribute('aria-pressed', on); b.title = `Sound: ${on ? 'on' : 'off'} (M)`;
+  $('sVol').hidden = !on || !SFX.supported; $('sVol').value = SFX.volume;
+  syncSoundPanel();
+}
+function setSound(on){
+  if (!SFX.supported) return;
+  SFX.setOn(on);
+  if (on) SFX.audition('pickup', {base:'A'});   /* so you hear that it is on, and how loud */
+  syncSound(); say(on ? 'Sound on. The slider sets how loud; M or ♪ turns it off.' : 'Sound off.');
+}
+$('bSnd').addEventListener('click', () => setSound(!SFX.on));
+$('sVol').addEventListener('input', e => { SFX.setVolume(e.target.value); syncSoundPanel(); });
+/* let go of the slider afterwards, or the arrow keys would move it instead of steering */
+$('sVol').addEventListener('change', () => { SFX.audition('pickup', {base:'U'}); $('sVol').blur(); });
+/* ---------- dev panel: Sound. Hear every sound, set how loud each is, copy the result out. The values are the gains in
+   sfx.js SOUNDS; changes are remembered on this device (soup2.sfxTune) and ride in Copy all settings ---------- */
+function soundPanel(){
+  const ch = SFX.tuneChanged().gains;
+  const row = n => { const d = SFX.SOUNDS[n];
+    return `<div class="sx"><button class="btn" type="button" data-sxplay="${n}" aria-label="Play: ${d.label}" title="Play">&#9654;</button>`
+      + `<label class="lk tk${n in ch ? ' changed' : ''}" title="${n}. Shipped value: ${SFX.DEFAULT_GAIN[n].toFixed(2)}"><span>${d.label}</span>`
+      + `<input type="range" data-sxg="${n}" min="0" max="1" step="0.01" value="${d.gain}"><output data-sxo="${n}">${d.gain.toFixed(2)}</output>`
+      + `<button type="button" data-sxreset="${n}" aria-label="Back to the shipped value">↺</button></label></div>`; };
+  return `<div class="row"><button class="btn" type="button" id="sxOn" aria-pressed="${SFX.on}">Sound on</button><button class="btn" type="button" id="sxAll">Play all</button>`
+    + `<button class="btn" type="button" id="sxCopy">Copy settings</button><button class="btn" type="button" id="sxReset">Reset sound</button></div>`
+    + `<label class="lk"><span>Volume</span><input type="range" id="sxVol" min="0" max="1" step="0.05" value="${SFX.volume}"><output id="sxVolO">${SFX.volume.toFixed(2)}</output></label>`
+    + `<label class="lk"><span>Master trim</span><input type="range" id="sxMaster" min="0" max="2" step="0.05" value="${SFX.master}"><output id="sxMasterO">${SFX.master.toFixed(2)}</output></label>`
+    + `<div class="tuneHead">Letters: one sound at four pitches</div><div class="row">${[...'AGUC'].map(b => `<button class="btn" type="button" data-sxbase="${b}">${b}</button>`).join('')}</div>`
+    + `<div class="tuneHead">Folds: a chord for each segment</div><div class="row">${SEG.LIST.map(s => `<button class="btn" type="button" data-sxfold="${s.fn}">${s.fn}</button>`).join('')}<button class="btn" type="button" data-sxfold="Mover" data-lucky="1">lucky</button></div>`
+    + `<div class="tuneHead">Every sound: ▶ plays it, the slider is how loud</div>${SFX.NAMES.map(row).join('')}`
+    + `<pre id="sxStats"></pre><p class="fine">▶ plays even while sound is off. Somebody else's events use the same sounds, quieter with distance. To make a value everyone's default, put it in SOUNDS in sfx.js. The <a href="/lab/sfx.html" target="_blank" rel="noopener">sound lab</a> shows each sound's shape.</p>`;
+}
+function renderSoundPanel(){ const d = DEV && $('dev').querySelector('[data-sec="sound"] .body'); if (d) d.innerHTML = soundPanel(); }
+function syncSoundPanel(){
+  if (!DEV || !$('sxOn')) return;
+  $('sxOn').setAttribute('aria-pressed', SFX.on); $('sxVol').value = SFX.volume; $('sxVolO').textContent = SFX.volume.toFixed(2);
+}
+let playAllT = 0;
+function wireSoundPanel(){
+  const d = $('dev');
+  d.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.sxg){ const n = t.dataset.sxg; SFX.setGain(n, t.value); d.querySelector(`[data-sxo="${n}"]`).textContent = (+t.value).toFixed(2); t.closest('.tk').classList.toggle('changed', SFX.SOUNDS[n].gain !== SFX.DEFAULT_GAIN[n]); }
+    else if (t.id === 'sxVol'){ SFX.setVolume(t.value); $('sxVolO').textContent = (+t.value).toFixed(2); $('sVol').value = SFX.volume; }
+    else if (t.id === 'sxMaster'){ SFX.setMaster(t.value); $('sxMasterO').textContent = (+t.value).toFixed(2); }
+  });
+  /* letting go of a sound's slider plays it at the new level */
+  d.addEventListener('change', e => { if (e.target.dataset.sxg) SFX.audition(e.target.dataset.sxg); });
+  d.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.sxplay) SFX.audition(b.dataset.sxplay);
+    else if (b.dataset.sxbase) SFX.audition('pickup', {base:b.dataset.sxbase});
+    else if (b.dataset.sxfold) SFX.audition('fold', {fn:b.dataset.sxfold, lucky:!!b.dataset.lucky});
+    else if (b.dataset.sxreset){ e.preventDefault(); SFX.setGain(b.dataset.sxreset, SFX.DEFAULT_GAIN[b.dataset.sxreset]); renderSoundPanel(); }
+    else if (b.id === 'sxOn') setSound(!SFX.on);
+    else if (b.id === 'sxReset'){ SFX.tuneApply(null); renderSoundPanel(); }
+    else if (b.id === 'sxCopy'){ const txt = JSON.stringify(SFX.tuneChanged()); navigator.clipboard && navigator.clipboard.writeText(txt).then(() => say('Sound settings copied.'), () => say(txt)); }
+    else if (b.id === 'sxAll'){
+      /* every sound in turn, a second apart; press again to stop */
+      if (playAllT){ clearTimeout(playAllT); playAllT = 0; return; }
+      let i = 0; const next = () => { if (i >= SFX.NAMES.length){ playAllT = 0; return; } const n = SFX.NAMES[i++]; SFX.audition(n); say(SFX.SOUNDS[n].label); playAllT = setTimeout(next, 1100); }; next();
+    }
+  });
+}
 /* low detail: the goo's outline only (no fill), a lighter lens, and flat ground. The Lo button sets it (remembered either way);
    on a device that stays under about 22 frames a second for 5 seconds of play, it switches on by itself, once */
 const isLow = () => lowOn;
@@ -1445,12 +1281,12 @@ try {
 { const q = new URLSearchParams(location.search).get('look'); if (q) looks.slot = /^(lines|outline)$/.test(q) ? 'lines' : 'filled'; }
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+let lookWorld = null;   /* whether the look settings last synced for the generated world (it has them) or the classic map */
 function applyLook(){
-  MAP.setWorldLook(looks[looks.slot]); $('bLook').setAttribute('aria-pressed', looks.slot === 'lines');
+  MAP.setWorldLook(looks[looks.slot]);
   try { localStorage.setItem('soup2.looks', JSON.stringify(looks)); } catch(e){}
 }
 const toggleLook = () => { if (!MAP.world) return; looks.slot = looks.slot === 'filled' ? 'lines' : 'filled'; applyLook(); syncLookPanel(); };
-$('bLook').addEventListener('click', toggleLook);
 const LOOK_SLIDERS = [['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
 function lookPanel(){
   return `<p class="note" id="lkNote" hidden>Only the generated world uses these; this is the classic map.</p>`
@@ -1478,7 +1314,10 @@ function syncLows(){ const lows = MAP.lowsOf(Object.assign({}, MAP.LOOK_BASE, lo
    how it looks. Changes are remembered on this device; game values only change single-player games (a room runs the
    server's copy). Copy settings gives JSON that can be baked in as the new defaults ---------- */
 let tuneSeg = 'Cleaver';
-try { const v = JSON.parse(localStorage.getItem('soup2.tune') || 'null'); if (v){ SEG.tuneApply(v.values); if (v.seg) tuneSeg = v.seg; } } catch(e){}
+/* saved segment tuning changes how the game plays, so it applies only to ?dev in single player: never for a plain page
+   load (a student on your laptop), and never in a room, where the server plays by the shipped values and a page predicting
+   with other values rubber-bands */
+try { const v = JSON.parse(localStorage.getItem('soup2.tune') || 'null'); if (v && DEV && !net){ SEG.tuneApply(v.values); if (v.seg) tuneSeg = v.seg; } } catch(e){}
 const saveTune = () => { try { localStorage.setItem('soup2.tune', JSON.stringify({seg:tuneSeg, values:SEG.tuneChanged()})); } catch(e){} };
 const tuneFmt = (v, st) => (+v).toFixed(st >= 1 ? 0 : st >= 0.1 ? 1 : 2);
 function tuneRows(fn){
@@ -1535,7 +1374,8 @@ const PAT_LOCAL = [['scale', 'Size', 0.4, 2.5, 0.05], ['strength', 'Strength', 0
 const PAT_PLACES = ['lagoon', 'flats', 'island', 'chimneys', 'ice', 'ridge'];
 const freshTerrain = () => ({settings:{}, patterns:{}, place:'lagoon'});
 let terrain = freshTerrain(), terrainMs = null;
-try { const v = JSON.parse(localStorage.getItem('soup3.terrain') || 'null'); if (v) terrain = Object.assign(terrain, v); } catch(e){}
+/* saved terrain settings shape single-player maps only with ?dev (rooms always use the server's map) */
+try { const v = JSON.parse(localStorage.getItem('soup3.terrain') || 'null'); if (v && DEV && !net) terrain = Object.assign(terrain, v); } catch(e){}
 const saveTerrain = () => { try { localStorage.setItem('soup3.terrain', JSON.stringify(terrain)); } catch(e){} };
 function terrainOpt(){ return {size:0.7, settings:Object.assign({}, terrain.settings, {patterns:terrain.patterns})}; }
 const terrVal = k => terrain.settings[k] != null ? terrain.settings[k] : WGN.DEFAULTS[k];
@@ -1602,13 +1442,17 @@ function wireTerrainPanel(){
     else if (b.dataset.tlocReset){ patSet(terrain.place, b.dataset.tlocReset, WGN.PLACE_PATTERNS[terrain.place][b.dataset.tlocReset]); saveTerrain(); syncTerrainPanel(); }
   });
 }
-/* ---------- dev panel: every setting at once (looks, segments, terrain), to copy out or paste back in ---------- */
-function allSettings(){ return {looks:{filled:looks.filled, lines:looks.lines}, segments:SEG.tuneChanged(), terrain:{settings:terrain.settings, patterns:terrain.patterns}}; }
+/* ---------- dev panel: every setting at once (looks, interface, segments, terrain, sound), to copy out or paste back in ---------- */
+/* in a room only the look and sound travel: segment and terrain values there are the server's, and pasting them into single
+   player would wipe your own */
+function allSettings(){ const o = {looks:{filled:looks.filled, lines:looks.lines}, ui:window.SoupUI.current(), sound:SFX.tuneChanged()}; if (!net){ o.segments = SEG.tuneChanged(); o.terrain = {settings:terrain.settings, patterns:terrain.patterns}; } return o; }
 function applyAllSettings(o){
   if (o.looks){ for (const k of ['filled', 'lines']) if (o.looks[k]) looks[k] = Object.assign(freshLooks()[k], o.looks[k]); applyLook(); syncLookPanel(); }
   else if (o.lines || o.filled){ for (const k of ['filled', 'lines']) if (o[k]) looks[k] = Object.assign(freshLooks()[k], o[k]); applyLook(); syncLookPanel(); }
-  if (o.segments){ SEG.tuneReset(); SEG.tuneApply(o.segments); saveTune(); syncTunePanel(); }
-  if (o.terrain){ terrain = Object.assign(freshTerrain(), {place:terrain.place}, {settings:o.terrain.settings || {}, patterns:o.terrain.patterns || {}}); saveTerrain(); syncTerrainPanel(); }
+  if (o.segments && !net){ SEG.tuneReset(); SEG.tuneApply(o.segments); saveTune(); syncTunePanel(); }
+  if (o.sound){ SFX.tuneApply(o.sound); renderSoundPanel(); }
+  if (o.ui){ window.SoupUI.apply(o.ui); if (uiPanel) uiPanel.render(); }
+  if (o.terrain && !net){ terrain = Object.assign(freshTerrain(), {place:terrain.place}, {settings:o.terrain.settings || {}, patterns:o.terrain.patterns || {}}); saveTerrain(); syncTerrainPanel(); }
 }
 function wireAllSettings(){
   $('allCopy').addEventListener('click', () => { const txt = JSON.stringify(allSettings()); navigator.clipboard && navigator.clipboard.writeText(txt).then(() => say('All settings copied.'), () => say(txt)); });
@@ -1639,12 +1483,11 @@ function wireLookPanel(){
 }
 $('bRec').addEventListener('click', () => openPanel(true));
 $('bStart').addEventListener('click', () => { if (net && net.isHost) net.start(); });
-$('autoBox').addEventListener('change', e => { if (net && net.isHost) net.setAuto(e.target.checked); });
-$('mapBox').addEventListener('change', e => { if (net && net.isHost) net.setMap(e.target.checked ? 'classic' : 'world'); });
 $('bWatch').addEventListener('click', () => { if (watchId == null) cycle(1); else stopWatching(); });
 $('wPrev').addEventListener('click', () => { setTour(false); cycle(-1); });
 $('wNext').addEventListener('click', () => { setTour(false); cycle(1); });
 $('wTour').addEventListener('click', () => setTour(!tour));
+$('wMap').addEventListener('click', () => setFullMap(!fullMap));
 $('wStop').addEventListener('click', stopWatching);
 $('trk').addEventListener('click', () => openPanel(true));
 $('bClose').addEventListener('click', () => openPanel(false));
@@ -1671,12 +1514,14 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'x' || e.key === 'X' || e.key === 'Backspace'){ e.preventDefault(); if (world.state === 'play' && me && !paused) doDrop(me); }
   else if (e.key === 'p' || e.key === 'P') togglePause();
   else if (e.key === 'o' || e.key === 'O') toggleLook();
+  else if (e.key === 'm' || e.key === 'M') setSound(!SFX.on);
   else if (e.key === 'r' || e.key === 'R') openPanel();
   else if (e.key === 'Escape' && panelOpen) openPanel(false);
   else if ((e.key === 'v' || e.key === 'V') && !lesson){ if (watchId == null) cycle(1); else stopWatching(); }
   else if ((e.key === 'ArrowRight' || e.key === ']') && (watchId != null || watchOnly)){ e.preventDefault(); setTour(false); cycle(1); }
   else if ((e.key === 'ArrowLeft' || e.key === '[') && (watchId != null || watchOnly)){ e.preventDefault(); setTour(false); cycle(-1); }
   else if (e.key === 'Escape' && watchId != null) stopWatching();
+  else if ((e.key === 'g' || e.key === 'G') && watching()) setFullMap(!fullMap);
   else if (DEV && (e.key === 'b' || e.key === 'B')) toggleBiomes();
   else if (e.key === 't' || e.key === 'T') { showThoughts = !showThoughts; say(showThoughts ? 'Showing what the bots are thinking.' : 'Bot thoughts hidden.'); }
 });
@@ -1687,6 +1532,7 @@ function start(){
   RS.S.glyphSize = 4; RS.S.gooSize = 30; RS.restyle();
   readTokens(); buildList(); devSetup();
   try { if (localStorage.getItem('soup2.low') === '1') setLowDetail(true); } catch(e){}
+  syncSound();
   applyLook();
   if (net) $('bPause').hidden = true;   /* a shared room cannot pause */
   reset(); resize();
@@ -1696,7 +1542,7 @@ function start(){
   let last = performance.now(), fpsT = 0, fpsN = 0, acc = 0;
   (function frame(now){
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; W = MAP.W; H = MAP.H;
-    if ($('bLook').hidden === !!MAP.world){ $('bLook').hidden = !MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
+    if (lookWorld !== !!MAP.world){ lookWorld = !!MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
     fpsT += raw; fpsN++; if (fpsT >= 1)   /* real time, so a frame rate under 10 is reported as it is */{ window.__fps = fpsN / fpsT; fpsT = 0; fpsN = 0; watchSpeed(); }
     /* steps of 1/60 s, as in the specimen, so swimming feels the same at any frame rate. When frames are slow, steps of
        up to 1/30 s (the server's rate) and at most three a frame, so a slow device does not spend each frame catching
@@ -1704,24 +1550,31 @@ function start(){
     acc += dt; let n = 0;
     while (acc >= 1 / 60 && n < 3){ const h = Math.min(1 / 30, acc); if (!paused) step(h); acc -= h; n++; }
     if (n === 3) acc = 0;
+    if (SFX.on && !paused) SFX.track(raw, focusP(), world);   /* sound: what just happened to the strand on screen */
     /* while the start screen shows, draw the ground around your strand ahead of time, so the round starts without gaps */
     if (me && !$('overlay').hidden && MAP.world) MAP.warm(me.s.head.x, me.s.head.y, 12, 2);
+    /* the strand being watched is gone (the round ended, or a bot left to make room for a player): a watch-only tab moves on
+       to someone else, a player goes back to their own strand. Before this, the screen froze or steering stopped. */
+    if (watchId != null && !L.players.some(p => p.id === watchId)){ if (watchOnly) watch(null); else stopWatching(); }
     /* a watcher has no strand: follow someone as soon as the room's strands arrive */
     if (watchOnly && watchId == null && others().length) watch(others()[0]);
     /* the tour moves on every 15 seconds */
     if (tour && watchId != null){ tourT += dt; if (tourT > 15) cycle(1); }
-    if (me || (watchOnly && watchId != null && focusP())){
+    if (me || watchOnly){
+      /* a watch-only tab with nobody to follow yet (an empty lobby) still keeps its clock and buttons up to date */
       if (uiDirty){ uiDirty = false; renderUI(); }
       clockT += dt; if (clockT > 0.25){ clockT = 0; renderClock(); renderDev(); }
-      const d0 = performance.now();
-      draw(now / 1000);
-      drawMs += (performance.now() - d0 - drawMs) * 0.05;
-      trackHealth(Math.min(1, raw));
+      if (focusP()){
+        const d0 = performance.now();
+        draw(now / 1000);
+        drawMs += (performance.now() - d0 - drawMs) * 0.05;
+        trackHealth(Math.min(1, raw));
+      }
     }
     requestAnimationFrame(frame);
   })(last);
   window.__game = {step, begin, doFold, doDrop, reset, sim, net, world, strike:sim.strike, uvFlash:sim.uvFlash, impact:sim.impact, geyserBurst:sim.geyserBurst,
-    complexity, spawnFrag:sim.spawnFrag, track, get mapEv(){ return sim.mapEv; },
+    complexity, spawnFrag:sim.spawnFrag, track, sfx:SFX, get mapEv(){ return sim.mapEv; },
     get cam(){ return {x:camX, y:camY, scale}; }, get lesson(){ return lesson && {i:lesson.i, target:lesson.target}; },
     get me(){ return me; }, get players(){ return sim.players; }, get frags(){ return sim.frags; }, get nucs(){ return sim.nucs; },
     get timeLeft(){ return sim.timeLeft; }, get over(){ return sim.state === 'over'; }, get fps(){ return window.__fps; }, RS, stage};
