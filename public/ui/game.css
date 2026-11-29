@@ -205,6 +205,16 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .edgeblur.round{-webkit-mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%);mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%)}
 /* raw-colours-end */
 
+/* the loading veil: while a map is built (a room's new round, joining, a new single-player game) and until the ground
+   near you is drawn, so the first frames never show the map assembling */
+.veil{position:absolute;inset:0;display:grid;place-items:center;background:var(--pond);z-index:var(--z-veil);opacity:1;transition:opacity .5s ease}
+.veil[hidden]{display:none}
+.veil.out{opacity:0;pointer-events:none}
+.veil .vb{display:grid;justify-items:center;gap:12px;color:var(--muted);font-size:var(--fs-md)}
+.veil .dots{display:flex;gap:7px}
+.veil .dots i{width:9px;height:9px;border-radius:50%;background:var(--c);animation:vd 1.2s ease-in-out infinite}
+.veil .dots i:nth-child(1){--c:var(--base-a)} .veil .dots i:nth-child(2){--c:var(--base-u);animation-delay:.15s} .veil .dots i:nth-child(3){--c:var(--base-g);animation-delay:.3s} .veil .dots i:nth-child(4){--c:var(--base-c);animation-delay:.45s}
+@keyframes vd{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-7px);opacity:1}}
 /* the coach card steps down below the host's Start button when both are up (Learn in a room's lobby) */
 .lobbybar:not([hidden]) ~ .coach{top:calc(var(--gap-edge) + var(--ctl) + 14px)}
 
@@ -235,7 +245,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
   .chip{width:16px;height:20px;font-size:var(--fs-xs);line-height:18px}
   .sl{width:14px;height:14px;line-height:11px}
 }
-@media (prefers-reduced-motion:reduce){ .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
+@media (prefers-reduced-motion:reduce){ .veil .dots i{animation:none} .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
 
 /* ---------- letter colours: last, so they win over each piece's default --c ---------- */
 .bA{--c:var(--base-a)} .bU{--c:var(--base-u)} .bG{--c:var(--base-g)} .bC{--c:var(--base-c)}

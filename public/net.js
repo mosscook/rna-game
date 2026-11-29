@@ -80,6 +80,7 @@ function create(o){
   function onMessage(e){
     let m; try { m = JSON.parse(e.data); } catch(err){ return; }
     switch (m.t){
+      case 'ld': if (hooks.loading) hooks.loading(true); break;   /* the room is building a new map */
       case 'w':
         meId = m.id == null ? null : m.id; retry = 0;
         /* the server was redeployed since this page loaded: offer a refresh (the game keeps working meanwhile) */

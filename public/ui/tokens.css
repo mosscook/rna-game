@@ -83,6 +83,7 @@
   --z-bars:4;             /* lobby, watch and coach bars */
   --z-overlay:5;          /* start, join and end sheets */
   --z-alert:6;            /* "new version ready" */
+  --z-veil:7;             /* the loading veil while a map is built */
 
   /* ---------- world palette (the map's colours; the canvas reads these once, in readTokens) ---------- */
   --pond:#080A14;         /* the soup's own background; also text on letter badges */
