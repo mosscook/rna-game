@@ -772,6 +772,19 @@ function gooRuns(s, test){
 }
 function outlinePath(s){ const o = s.outline; return o.all ? wholePath(s) : gooRuns(s, i => o.gcov[i]); }
 function wholePath(s){ const q = new Path2D(); if (s.nodes.length) gooRun(q, s, 0, s.nodes.length - 1); else { q.moveTo(s.head.x, s.head.y); q.lineTo(s.head.x + 0.1, s.head.y); } return q; }
+/* ripples where letters are picked up (at the head) and dropped (at the tail end), for every strand near the view:
+   read from each strand's length, so it works the same in single player and in rooms. A length change of more than
+   two is something else (a fold leaves it alone; a cut, a burn or a joined fragment changes it by more) */
+function watchRipples(){
+  for (const p of L.players){
+    const s = p.s, n = s.length, was = p._rlen; if (n === was) continue;
+    const lastWas = p._rlast; p._rlen = n; p._rlast = n ? s.seq[n - 1] : null;   /* the last letter, read only when the length changes */
+    if (was == null || !p.alive || !s.visible || Math.abs(n - was) > 2) continue;
+    const h = s.head; if (Math.abs(h.x - camX - cw / scale / 2) > cw / scale || Math.abs(h.y - camY - ch / scale / 2) > ch / scale) continue;
+    if (n > was) fx.push({t:0, x:h.x, y:h.y, col:p._rlast, r:30, dur:0.8, kind:'ripple'});
+    else { const e = s.nodes[s.nodes.length - 1] || h; fx.push({t:0, x:e.x, y:e.y, col:lastWas || 'ink', r:26, dur:0.7, kind:'ripple'}); }
+  }
+}
 /* the minimap is off (Nov 29); the code stays, so true brings it back */
 const SHOW_MINIMAP = false;
 const MAX_LOOSE = 16;   /* the loose tail's limit (sim.js MAXLOOSE) */
@@ -1038,6 +1051,13 @@ function draw(t){
   for (const e of fx){
     const k = e.t / e.dur;
     if (e.kind === 'frost'){ drawFrost(e, k); continue; }
+    if (e.kind === 'ripple'){
+      /* two thin rings spreading out on the water in the letter's colour, the second a beat behind */
+      for (let j = 0; j < 2; j++){ const u = k * 1.25 - j * 0.25; if (u <= 0 || u >= 1) continue;
+        tx.globalAlpha = (1 - u) * (1 - u) * 0.85; tx.lineWidth = 1.6 * (1 - u) + 0.6; tx.strokeStyle = T[e.col] || T.ink;
+        tx.beginPath(); tx.arc(e.x, e.y, e.r * (0.25 + 0.75 * Math.sqrt(u)), 0, TAU); tx.stroke(); }
+      tx.globalAlpha = 1; continue;
+    }
     tx.globalAlpha = (1 - k) * (e.flash ? 0.55 : 0.8);
     tx.beginPath(); tx.arc(e.x, e.y, e.flash ? e.r : e.r * (0.3 + k), 0, TAU);
     if (e.flash){ tx.fillStyle = T[e.col]; tx.fill(); } else { tx.lineWidth = 3; tx.strokeStyle = T[e.col] || T.stain; tx.stroke(); }
@@ -1688,6 +1708,7 @@ function start(){
   (function frame(now){
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; W = MAP.W; H = MAP.H;
     if (lookWorld !== !!MAP.world){ lookWorld = !!MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
+    watchRipples();
     fpsT += raw; fpsN++; if (fpsT >= 1)   /* real time, so a frame rate under 10 is reported as it is */{ window.__fps = fpsN / fpsT; fpsT = 0; fpsN = 0; watchSpeed(); }
     /* steps of 1/60 s, as in the specimen, so swimming feels the same at any frame rate. When frames are slow, steps of
        up to 1/30 s (the server's rate) and at most three a frame, so a slow device does not spend each frame catching
