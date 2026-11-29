@@ -17,6 +17,18 @@
   <svg id="sv" aria-hidden="true"></svg>
   <canvas id="top" aria-label="The soup. Your strand swims toward the pointer and collects the letters its head touches."></canvas>
 
+  <button class="menuBtn float" type="button" id="bMenu" aria-controls="menu" aria-expanded="false" aria-label="Settings" title="Settings"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <aside class="menu float" id="menu" aria-label="Settings" hidden>
+    <div class="ph"><h2>Settings</h2><button class="x" type="button" id="menuClose" aria-label="Close settings">&times;</button></div>
+    <div class="mrow"><span>Sound</span><button class="btn sm snd" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button><input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden></div>
+    <div class="mrow"><span id="gfxL">Graphics</span><div class="seg" role="group" aria-labelledby="gfxL"><button type="button" data-gfx="low">Low</button><button type="button" data-gfx="medium">Medium</button><button type="button" data-gfx="high">High</button></div></div>
+    <div class="mrow"><span id="txtL">Text size</span><div class="seg" role="group" aria-labelledby="txtL"><button type="button" data-txt="0.9" aria-label="Small">S</button><button type="button" data-txt="1" aria-label="Normal">M</button><button type="button" data-txt="1.15" aria-label="Large">L</button><button type="button" data-txt="1.3" aria-label="Extra large">XL</button></div></div>
+    <div class="mrow"><span id="handL">Hand (phone buttons)</span><div class="seg" role="group" aria-labelledby="handL"><button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>
+    <label class="mrow"><span>Colour-blind letters</span><input type="checkbox" id="mCb"></label>
+    <label class="mrow"><span>High contrast</span><input type="checkbox" id="mHc"></label>
+    <div class="mrow phoneOnly"><button class="btn" type="button" id="mWatch">Watch others</button><button class="btn" type="button" id="mPause">Pause</button></div>
+  </aside>
+
   <div class="hud float" aria-live="off"><b id="time">5:00</b><span class="sc" hidden><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
 
   <button class="trk float" id="trk" type="button" aria-controls="panel" aria-expanded="false" hidden></button>
@@ -38,17 +50,6 @@
     <button class="btn sm float" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
   </div>
 
-  <button class="menuBtn float" type="button" id="bMenu" aria-controls="menu" aria-expanded="false" aria-label="Settings" title="Settings"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
-  <aside class="menu float" id="menu" aria-label="Settings" hidden>
-    <div class="ph"><h2>Settings</h2><button class="x" type="button" id="menuClose" aria-label="Close settings">&times;</button></div>
-    <div class="mrow"><span>Sound</span><button class="btn sm snd" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button><input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden></div>
-    <div class="mrow"><span id="gfxL">Graphics</span><div class="seg" role="group" aria-labelledby="gfxL"><button type="button" data-gfx="low">Low</button><button type="button" data-gfx="medium">Medium</button><button type="button" data-gfx="high">High</button></div></div>
-    <div class="mrow"><span id="txtL">Text size</span><div class="seg" role="group" aria-labelledby="txtL"><button type="button" data-txt="0.9" aria-label="Small">S</button><button type="button" data-txt="1" aria-label="Normal">M</button><button type="button" data-txt="1.15" aria-label="Large">L</button><button type="button" data-txt="1.3" aria-label="Extra large">XL</button></div></div>
-    <div class="mrow"><span id="handL">Hand (phone buttons)</span><div class="seg" role="group" aria-labelledby="handL"><button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>
-    <label class="mrow"><span>Colour-blind letters</span><input type="checkbox" id="mCb"></label>
-    <label class="mrow"><span>High contrast</span><input type="checkbox" id="mHc"></label>
-    <div class="mrow phoneOnly"><button class="btn" type="button" id="mWatch">Watch others</button><button class="btn" type="button" id="mPause">Pause</button></div>
-  </aside>
 
   <div class="lobbybar" id="lobbyBar" hidden><button class="btn go" type="button" id="bStart">Start game</button></div>
   <div class="coach float" id="coach" role="status" aria-live="polite" hidden><span class="n" id="coachN"></span><div><b id="coachT"></b><p id="coachX"></p><p class="note" id="coachNote"></p><p class="tip" id="coachTip" hidden></p></div><button class="alt" type="button" id="coachSkip">Skip</button></div>
@@ -160,7 +161,7 @@ const net = ROOM && window.SoupNet ? window.SoupNet.create({RS, MAP, stage, vers
   fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
   end:rows => showEnd(rows),
   loading:() => veil(true),
-  welcome:() => { me = net.me; uiDirty = true; camT = null; veil(true, true); $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; },
+  welcome:() => { me = net.me; uiDirty = true; camT = null; veil(true, true); $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; if (learnInRoom && !lesson && !watchOnly){ learnInRoom = false; startLesson(); } },
   status:text => { const el = $('netStatus'); if (el) el.textContent = text; else if (text) say(text); },
   host:() => renderLobby(),
   tint:(col, bot) => col === 'stain' ? null : {spine:T[col], goo:T[col]}}}) : null;
@@ -215,6 +216,7 @@ function renderWatch(){
 
 function reset(){
   if (watchId != null && !watchOnly) stopWatching();   /* a new round starts on your own strand */
+  pinned = 'Cleaver';   /* a round starts with the Cleaver picked, the first recipe in the list */
   if (net){ showStart(); return; }
   if (!me) me = sim.addHuman('You', 'stain');
   sim.reset(null, {world:terrainOpt()});
@@ -229,6 +231,7 @@ function step(dt){
     if (me && watchId == null) aim = aimAt();
     net.update(dt, aim);
     if (net.me && me !== net.me){ me = net.me; uiDirty = true; }
+    if (lesson && me && me.alive) lessonTick(dt);
   } else {
     if (sim.state === 'play'){ aimPlayer(); if (lesson && !paused) lessonTick(dt); }
     const t0 = performance.now();
@@ -426,11 +429,12 @@ function showStart(){
   if (net){
     $('sheet').innerHTML = `<h2>Room ${ROOM}</h2>
       <p>Everyone who opens <b>${location.host}/${ROOM}</b> plays in the same soup.</p>
-      ${modeButtons('Pick a codon name and join the room', 'No strand, not counted as a player. Good for a projector', 'About two minutes on your own, then back here to join')}
+      ${modeButtons('Pick a codon name and join the room', 'No strand, not counted as a player. Good for a projector', 'Join, and a few guided steps start right here in the room')}
       ${HOW}`;
     $('mPlay').addEventListener('click', showJoin);
     $('mWatch').addEventListener('click', watchRoom);
-    $('mLearn').addEventListener('click', () => { location.href = '/?learn=' + ROOM; });
+    /* Learn in a room: join, then the guided steps run in the room itself (the lobby, or the round if it has begun) */
+    $('mLearn').addEventListener('click', () => { learnInRoom = true; showJoin(); });
   } else {
     $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in ten minutes.</p>
       ${modeButtons('A ten-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
@@ -513,12 +517,15 @@ const logo = (() => {
 const SPECTATE = new URLSearchParams(location.search).has('spectate');
 const LEARN_ROOM = (() => { const q = new URLSearchParams(location.search); return q.has('learn') ? (q.get('learn') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) : null; })();
 let lesson = null;   /* {i, moved, last, target, supplyT} while the lesson runs */
+let learnInRoom = false;   /* Learn was picked on a room's start screen: start the steps once joined */
+/* in a room there is no practice strand to cut (no cuts in the lobby), so the steps end at Fold */
+const lessonSteps = () => net ? LESSON.slice(0, 4) : LESSON;
 const touchy = () => touchMode || matchMedia('(pointer: coarse)').matches;
 const LESSON = [
   {title:'Swim', text:() => touchy() ? 'Put a finger down anywhere and drag the way you want to go. Drag further to swim faster.' : 'Point where you want to go. The arrow keys or WASD work too.',
     note:'Your strand already has one segment, a Mover, so it can swim.', done:L => L.moved > 600},
   {title:'Pick a recipe', text:() => `Every segment is folded from a recipe of letters. Open Recipes${touchy() ? '' : ' (R)'} and pick Cleaver.`,
-    note:'Letters are drifting in: A, U, G and C, the four bases of RNA.', enter:() => { sim.nucTarget = 45; }, done:() => pinned === 'Cleaver'},
+    note:'Letters are drifting in: A, U, G and C, the four bases of RNA.', enter:() => { if (!net) sim.nucTarget = 45; }, done:() => pinned === 'Cleaver'},
   {title:'Collect', text:() => 'Swim through the letters on the Cleaver card, in order. Your head picks them up. The next one you need is circled in the water.',
     note:'The first two can be any letters. The last two pair with them, A with U and G with C, closing the fold.', done:() => cleaverReady() || has(me, 'Cleaver')},
   {title:'Fold', text:() => `All ten letters. ${touchy() ? 'Tap Fold' : 'Press Space or Fold'} to fold them into a Cleaver.`,
@@ -527,7 +534,11 @@ const LESSON = [
     note:'The letters of what you cut land beside you.', enter:() => { pinned = null; addTarget(); }, done:() => me.stats.cuts > 0}];
 const cleaverReady = () => RS.parseRecipes(me.s.tail).some(g => g.fn === 'Cleaver');   /* read as a player's Fold reads it */
 function startLesson(){
-  if (net) return;
+  if (net){
+    /* in a room: the same steps on your own strand, wherever you are; nothing is reset */
+    lesson = {i:-1, moved:0, last:null, target:null, supplyT:0, net:true};
+    pinned = null; uiDirty = true; nextStep(); return;
+  }
   lesson = {i:-1, moved:0, last:null, target:null, supplyT:0};
   if (watchId != null) stopWatching();
   sim.setMinStrands(0);
@@ -541,6 +552,14 @@ function nextStep(){
   const L = lesson; L.i++;
   if (L.i > 0){ const h = me.s.head; fx.push({t:0, x:h.x, y:h.y, col:'stain', r:44, dur:0.6}); }
   for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint');
+  if (L.net && L.i >= lessonSteps().length){
+    /* in a room: a closing note on the coach card, then back to playing */
+    $('coachN').textContent = ''; $('coachT').textContent = "You're ready";
+    $('coachX').textContent = 'Each new kind of segment scores 3, a repeat 1. Cleaver spikes damage rivals, then cut what is damaged; others can cut you too. Recipes says what the rest do.';
+    $('coachNote').textContent = net.lobby ? 'Practise here until the host starts the game.' : ''; $('coachTip').hidden = true;
+    try { localStorage.setItem('soup.learned', '1'); } catch(e){} learned = true;
+    setTimeout(() => { if (lesson && lesson.net){ lesson = null; $('coach').hidden = true; for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint'); } }, 9000); return;
+  }
   if (L.i >= LESSON.length){
     /* a moment to see the cut letters land beside you before the last card */
     $('coachN').textContent = ''; $('coachT').textContent = 'Nice cut'; $('coachX').textContent = 'Its letters landed beside you. In a round, they are yours to collect.';
@@ -549,7 +568,7 @@ function nextStep(){
   }
   const st = LESSON[L.i]; if (st.enter) st.enter();
   const c = $('coach'); c.hidden = false;
-  $('coachN').textContent = `${L.i + 1}/${LESSON.length}`; $('coachT').textContent = st.title;
+  $('coachN').textContent = `${L.i + 1}/${lessonSteps().length}`; $('coachT').textContent = st.title;
   $('coachX').textContent = st.text(); $('coachNote').textContent = st.note || '';
   $('coachTip').hidden = true;
   c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
@@ -568,7 +587,7 @@ function addTarget(){
 }
 /* a light hand while you collect: a letter that does not fit gets a tip, and the next letter needed is never far */
 function lessonTick(dt){
-  const L = lesson; if (!L || L.i < 0 || L.i >= LESSON.length || !me) return;
+  const L = lesson; if (!L || L.i < 0 || L.i >= lessonSteps().length || !me) return;
   const h = me.s.head;
   if (L.last) L.moved += Math.hypot(h.x - L.last.x, h.y - L.last.y);
   L.last = {x:h.x, y:h.y};
@@ -585,7 +604,7 @@ function lessonTick(dt){
     if (off) tip.textContent = `That letter does not fit the Cleaver. ${touchy() ? 'Drop' : 'Drop (X)'} takes it back off.`;
     if (L.i === 2 && pinned !== 'Cleaver') pinned = 'Cleaver';
   }
-  if (L.i === 2){
+  if (L.i === 2 && !L.net){
     L.supplyT -= dt;
     if (L.supplyT <= 0){
       L.supplyT = 0.5;
@@ -630,7 +649,10 @@ function endLesson(){
   reset();
 }
 /* skipping a lesson that came from a room goes back to that room */
-$('coachSkip').addEventListener('click', () => { if (LEARN_ROOM) location.href = '/' + LEARN_ROOM; else endLesson(); });
+$('coachSkip').addEventListener('click', () => {
+  if (lesson && lesson.net){ lesson = null; $('coach').hidden = true; for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint'); return; }
+  if (LEARN_ROOM) location.href = '/' + LEARN_ROOM; else endLesson();
+});
 function watchRoom(){
   watchOnly = true; setTour(true);
   for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec', 'wStop']) $(id).hidden = true;
@@ -774,6 +796,19 @@ function gooRuns(s, test){
 }
 function outlinePath(s){ const o = s.outline; return o.all ? wholePath(s) : gooRuns(s, i => o.gcov[i]); }
 function wholePath(s){ const q = new Path2D(); if (s.nodes.length) gooRun(q, s, 0, s.nodes.length - 1); else { q.moveTo(s.head.x, s.head.y); q.lineTo(s.head.x + 0.1, s.head.y); } return q; }
+/* ripples where letters are picked up (at the head) and dropped (at the tail end), for every strand near the view:
+   read from each strand's length, so it works the same in single player and in rooms. A length change of more than
+   two is something else (a fold leaves it alone; a cut, a burn or a joined fragment changes it by more) */
+function watchRipples(){
+  for (const p of L.players){
+    const s = p.s, n = s.length, was = p._rlen; if (n === was) continue;
+    const lastWas = p._rlast; p._rlen = n; p._rlast = n ? s.seq[n - 1] : null;   /* the last letter, read only when the length changes */
+    if (was == null || !p.alive || !s.visible || Math.abs(n - was) > 2) continue;
+    const h = s.head; if (Math.abs(h.x - camX - cw / scale / 2) > cw / scale || Math.abs(h.y - camY - ch / scale / 2) > ch / scale) continue;
+    if (n > was) fx.push({t:0, x:h.x, y:h.y, col:p._rlast, r:30, dur:0.8, kind:'ripple'});
+    else { const e = s.nodes[s.nodes.length - 1] || h; fx.push({t:0, x:e.x, y:e.y, col:lastWas || 'ink', r:26, dur:0.7, kind:'ripple'}); }
+  }
+}
 /* the minimap is off (Nov 29); the code stays, so true brings it back */
 const SHOW_MINIMAP = false;
 const MAX_LOOSE = 16;   /* the loose tail's limit (sim.js MAXLOOSE) */
@@ -1058,6 +1093,13 @@ function draw(t){
   for (const e of fx){
     const k = e.t / e.dur;
     if (e.kind === 'frost'){ drawFrost(e, k); continue; }
+    if (e.kind === 'ripple'){
+      /* two thin rings spreading out on the water in the letter's colour, the second a beat behind */
+      for (let j = 0; j < 2; j++){ const u = k * 1.25 - j * 0.25; if (u <= 0 || u >= 1) continue;
+        tx.globalAlpha = (1 - u) * (1 - u) * 0.85; tx.lineWidth = 1.6 * (1 - u) + 0.6; tx.strokeStyle = T[e.col] || T.ink;
+        tx.beginPath(); tx.arc(e.x, e.y, e.r * (0.25 + 0.75 * Math.sqrt(u)), 0, TAU); tx.stroke(); }
+      tx.globalAlpha = 1; continue;
+    }
     tx.globalAlpha = (1 - k) * (e.flash ? 0.55 : 0.8);
     tx.beginPath(); tx.arc(e.x, e.y, e.flash ? e.r : e.r * (0.3 + k), 0, TAU);
     if (e.flash){ tx.fillStyle = T[e.col]; tx.fill(); } else { tx.lineWidth = 3; tx.strokeStyle = T[e.col] || T.stain; tx.stroke(); }
@@ -1089,7 +1131,7 @@ function draw(t){
 }
 
 /* ---------- interface ---------- */
-let pinned = null;
+let pinned = 'Cleaver';
 /* the recipe the tail is closest to finishing, or the one you tapped */
 /* progress allows one wrong letter (it would fold into a weaker, or luckier, segment); a mistake counts against a recipe
    when choosing which one you are following */
@@ -1121,16 +1163,34 @@ function slotsHtml(fn, pr){
   const L = recipeLen(fn), core = RECIPES[fn].length; let h = '';
   for (let i = 0; i < L; i++){
     const gap = i === 2 || i === 2 + core ? ' gap' : '';
-    if (i < pr.k){ h += `<span class="sl done b${pr.t[i]}${gap}${i === pr.miss ? ' miss' : ''}"${i === pr.miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${pr.t[i]}</span>`; continue; }
+    const end = i < 2 || i >= L - 2 ? ' any' : '';   /* the stem's ends take any letter: white */
+    if (i < pr.k){ h += `<span class="sl done b${pr.t[i]}${end}${gap}${i === pr.miss ? ' miss' : ''}"${i === pr.miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${pr.t[i]}</span>`; continue; }
     const need = RS.recipeNeed(pr.t, fn, i), nx = i === pr.k ? ' next' : '';
-    h += need ? `<span class="sl b${need}${nx}${gap}">${need}</span>` : `<span class="sl any${nx}${gap}">${i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′'}</span>`;
+    h += need ? `<span class="sl b${need}${end}${nx}${gap}">${need}</span>` : `<span class="sl any${nx}${gap}">${i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′'}</span>`;
   }
   return h;
 }
+/* the recipe list: Cleaver first, Mover below Membrane; each with an icon of its shape, a short line, and its letters
+   drawn like the letters on the map */
+const LIST_ORDER = ['Cleaver', 'Membrane', 'Mover', 'Detector', 'Joiner', 'Repairer', 'Self-cutter'];
+const SHORT = {Cleaver:'Spikes that damage rivals, then cut damaged parts off.', Membrane:'Takes hits for its neighbours. Stack them.',
+  Mover:'Swim faster and turn tighter.', Detector:'Early warnings, and points to fragments.', Joiner:'At your tail end: back into a fragment to join it.',
+  Repairer:'One use: mends damage and clears junk.', 'Self-cutter':'One use: cuts the segment ahead back into letters.'};
+const ICON_PATH = {
+  Cleaver:'<path d="M3 15h14"/><path d="M6 15l2-9 2 9M11 15l2.5-11 2.5 11"/>',
+  Membrane:'<path d="M2 10h16"/><ellipse cx="10" cy="10" rx="6.5" ry="4.5"/>',
+  Mover:'<path d="M2 10h16"/><path d="M10 10c-1-4 1-7 4-7M10 10c1 4-1 7-4 7"/>',
+  Detector:'<path d="M2 10h16"/><circle cx="10" cy="10" r="5.5"/>',
+  Joiner:'<path d="M2 10h7"/><path d="M9 10l7-5M9 10l7 5"/>',
+  Repairer:'<path d="M2 10h16"/><circle cx="7" cy="6" r="1.6"/><circle cx="13" cy="6" r="1.6"/><path d="M10 13v4M8 15h4"/>',
+  'Self-cutter':'<path d="M2 10h16"/><circle cx="12" cy="10" r="3.5"/><path d="M6 6l2 8"/>'};
+const icon = fn => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON_PATH[fn] || '<circle cx="10" cy="10" r="5"/>'}</svg>`;
 function buildList(){
-  $('recipes').innerHTML = FNS.map(f => `<li><button type="button" class="rec" data-f="${f.fn}" aria-pressed="false">`
-    + `<span class="hd"><span class="nm">${f.fn} <span class="key">${recipeLen(f.fn)}</span></span><span class="slots" id="sl-${f.fn.replace(/\W/g, '')}"></span></span>`
-    + `<span class="does">${f.does}</span></button></li>`).join('');
+  const list = LIST_ORDER.map(n => FNS.find(f => f.fn === n)).filter(Boolean).concat(FNS.filter(f => !LIST_ORDER.includes(f.fn)));
+  $('recipes').innerHTML = list.map(f => `<li><button type="button" class="rec" data-f="${f.fn}" aria-pressed="false" title="${f.does.replace(/"/g, '&quot;')}">`
+    + `<span class="hd"><span class="nm">${icon(f.fn)}${f.fn}</span><span class="key">${recipeLen(f.fn)} letters</span></span>`
+    + `<span class="slots" id="sl-${f.fn.replace(/\W/g, '')}"></span>`
+    + `<span class="does">${SHORT[f.fn] || f.does}</span></button></li>`).join('');
   $('recipes').addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return;
     pinned = pinned === b.dataset.f ? null : b.dataset.f; uiDirty = true;
@@ -1139,9 +1199,13 @@ function buildList(){
 }
 /* the side panel floats over the soup; picking a recipe closes it and leaves a compact card at the top right */
 let panelOpen = false;
-function openPanel(on){
+function openPanel(on, fromKey){
+  const was = panelOpen;
   panelOpen = on == null ? !panelOpen : on;
   $('panel').hidden = !panelOpen;
+  /* from the keyboard: focus goes into the list (the picked recipe, or the first), and back to Recipes when it closes */
+  if (fromKey && panelOpen && !was) setTimeout(() => { const b = document.querySelector(`.rec[data-f="${pinned}"]`) || document.querySelector('.rec'); if (b) b.focus(); }, 0);
+  if (fromKey && !panelOpen && was) setTimeout(() => { renderUI(); const b = !$('trk').hidden ? $('trk') : $('bRec'); if (!b.hidden) b.focus(); }, 0);
   for (const id of ['bRec', 'trk']) $(id).setAttribute('aria-expanded', panelOpen);
   uiDirty = true;
 }
@@ -1188,7 +1252,7 @@ function renderLobby(){
 }
 function renderClock(){
   const s = Math.ceil(world.timeLeft);
-  $('time').textContent = world.lobby ? (lesson ? 'Learn' : net && net.autoIn ? `Starts in ${Math.ceil(net.autoIn)}` : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('time').textContent = world.lobby ? (lesson && !lesson.net ? 'Learn' : net && net.autoIn ? `Starts in ${Math.ceil(net.autoIn)}` : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   renderLobby();
   const fp = focusP(); if (!fp) return;
   $('score').textContent = complexity(fp);
@@ -1667,8 +1731,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'p' || e.key === 'P') togglePause();
   else if (e.key === 'o' || e.key === 'O') toggleLook();
   else if (e.key === 'm' || e.key === 'M') setSound(!SFX.on);
-  else if (e.key === 'r' || e.key === 'R') openPanel();
-  else if (e.key === 'Escape' && panelOpen) openPanel(false);
+  else if (e.key === 'r' || e.key === 'R') openPanel(null, true);
+  else if (e.key === 'Escape' && panelOpen) openPanel(false, true);
   else if ((e.key === 'v' || e.key === 'V') && !lesson){ if (watchId == null) cycle(1); else stopWatching(); }
   else if ((e.key === 'ArrowRight' || e.key === ']') && (watchId != null || watchOnly)){ e.preventDefault(); setTour(false); cycle(1); }
   else if ((e.key === 'ArrowLeft' || e.key === '[') && (watchId != null || watchOnly)){ e.preventDefault(); setTour(false); cycle(-1); }
@@ -1677,6 +1741,13 @@ document.addEventListener('keydown', e => {
   else if (DEV && (e.key === 'b' || e.key === 'B')) toggleBiomes();
   else if (e.key === 't' || e.key === 'T') { showThoughts = !showThoughts; say(showThoughts ? 'Showing what the bots are thinking.' : 'Bot thoughts hidden.'); }
 });
+
+/* keyboard: while a sheet is up (start, join, results), Tab stays in it: everything behind it is inert */
+{
+  const ov = $('overlay'), keep = new Set(['overlay', 'toast', 'veil']);
+  const sync = () => { const up = !ov.hidden; for (const el of $('pond').children) if (!keep.has(el.id) && el.tagName !== 'CANVAS' && el.tagName !== 'svg') el.inert = up; };
+  new MutationObserver(sync).observe(ov, {attributes:true, attributeFilter:['hidden']}); sync();
+}
 
 /* ---------- boot ---------- */
 function start(){
@@ -1698,6 +1769,7 @@ function start(){
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; W = MAP.W; H = MAP.H;
     if (lookWorld !== !!MAP.world){ lookWorld = !!MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
     veilTick();
+    watchRipples();
     fpsT += raw; fpsN++; if (fpsT >= 1)   /* real time, so a frame rate under 10 is reported as it is */{ window.__fps = fpsN / fpsT; fpsT = 0; fpsN = 0; watchSpeed(); }
     /* steps of 1/60 s, as in the specimen, so swimming feels the same at any frame rate. When frames are slow, steps of
        up to 1/30 s (the server's rate) and at most three a frame, so a slow device does not spend each frame catching

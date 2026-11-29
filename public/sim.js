@@ -36,7 +36,7 @@ function create(opts){
   /* free letters break down in water (hydrolysis): each lasts LIFE seconds, faster where they crowd together
      (so piles thin out on their own) and slower in cold brine. The last NUC_FADE seconds they fade out */
   const LIFE = [80, 150], CROWD_CELL = 100, CROWD_FREE = 12, CROWD_RATE = 0.2, COLD_RATE = 0.4, NUC_FADE = 2.5;
-  /* lobby: a practice pool before a room's game (map.js); no bots, hazards, fragments, harm or clock.
+  /* lobby: a practice pool before a room's game (map.js); a few practice bots and fragments, but no hazards, harm or clock.
      The Learn lesson uses the same pool with Cleavers working (opt.cuts) and starts it empty of letters (opt.nucs) */
   let lobby = false, cutsOn = true, nucTarget = NUC_TARGET;
   /* fragments drift until a Joiner takes them or a black smoker breaks them up; at most FRAG_MAX + 2 at once */
@@ -204,7 +204,7 @@ function create(opts){
     keep.forEach((p, i) => { const h = homeFor(i); birth(p, h.x + rnd(-160, 160), h.y + rnd(-160, 160)); p.seenZone = {}; players.push(p); });
     fillBots();
     for (let i = 0; i < nucTarget; i++) spawnNuc();
-    if (!lobby) for (let i = 0; i < 4; i++) spawnFrag();
+    for (let i = 0; i < (lobby ? 2 : 4); i++) spawnFrag();   /* the lobby has a couple to practise joining */
     timeLeft = ROUND; state = 'ready'; fragT = FRAG_EVERY; heatT = 0; spawnT = 0;
   }
   function start(){ if (state === 'ready') state = 'play'; }
@@ -516,7 +516,7 @@ function create(opts){
     }
     /* fragments keep drifting in */
     fragT -= dt;
-    if (fragT <= 0){ fragT = FRAG_EVERY; if (frags.length < 4 && !lobby) spawnFrag(); }
+    if (fragT <= 0){ fragT = FRAG_EVERY; if (frags.length < (lobby ? 3 : 4)) spawnFrag(); }
   }
   /* a strand takes a fragment onto its tail end. Loose letters at the front of the fragment fall away so it joins at its
      first structure. The fragment goes in right behind the taker's last folded segment, and the taker's own loose letters
@@ -624,7 +624,7 @@ function create(opts){
   function endRound(){ state = 'over'; hooks.end(standings()); }
 
   BOTS.init({MAP, RS, working, has, countFn, complexity, doFold:fold, doDrop:drop, recipeLen, shieldFor, MAXLOOSE,
-    get players(){ return players; }, get nucs(){ return nucs; }, get frags(){ return frags; }, get news(){ return news; }, get timeLeft(){ return timeLeft; }});
+    get players(){ return players; }, get nucs(){ return nucs; }, get frags(){ return frags; }, get news(){ return news; }, get timeLeft(){ return timeLeft; }, get lobby(){ return lobby; }});
 
   return {MAP, BOTS, stage, get W(){ return W; }, get H(){ return H; }, get world(){ return worldOpt; }, ROUND, MAXLOOSE, ZONE_FIRST, FN_NAMES,
     reset, start, step, addHuman, leave, fold, drop, spawnFrag, spawnNuc, NUC_FADE, strike, uvFlash, impact, geyserBurst, complexity, standings,

@@ -33,9 +33,9 @@ const a = player('AUG', 'tokaaaaaaaa'), b = player('GCA', 'tokbbbbbbbb');
 await a.open(); await sleep(300); await b.open();
 await sleep(1000);
 check(a.id != null && b.id != null && a.id !== b.id, `both joined with their own strands (${a.id}, ${b.id})`);
-/* the lobby: practice with no bots until the host starts */
+/* the lobby: practice, with a few harmless bots filling in to five strands, until the host starts */
 check(a.lobby && b.lobby, 'a new room opens in the lobby');
-check(a.last.r.P.length === 2 && a.last.r.P.every(e => !e[3]), `the lobby has no bots (${a.last.r.P.length} strands)`);
+check(a.last.r.P.length === 5 && a.last.r.P.filter(e => !e[3]).length === 2, `the lobby has the 2 players and practice bots up to 5 (${a.last.r.P.length} strands)`);
 check(a.host && a.host.you === 1 && b.host && b.host.you === 0 && b.host.name === 'AUG', 'the first player hosts; the second sees who');
 b.ws.send(JSON.stringify({t:'start'})); await sleep(500);
 check(a.lobby && b.seeds.length === 1, 'only the host can start');

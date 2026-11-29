@@ -16,7 +16,8 @@ export function versionOf(env){ const m = env && env.CF_VERSION_METADATA; return
 const HZ = 30, TICK = 1 / HZ;
 const MIN_STRANDS = 10;          /* bots keep the room at least this busy */
 const WORLD_SIZE = 0.7;         /* the generated world's size: 0.7 of the old classic map across (about half its area) */
-const MAX_HUMANS = 40;           /* a safety ceiling, not a class size: each page draws only what is near it */
+const MAX_HUMANS = 40;
+const LOBBY_STRANDS = 5;         /* the lobby keeps at least this many strands: practice bots fill in until players arrive */           /* a safety ceiling, not a class size: each page draws only what is near it */
 const MAX_WATCHERS = 6;          /* tabs that only watch (a teacher's projector): no strand, not counted as players */
 const ROUND = 600;               /* seconds of play (10 minutes) */
 const RESULTS = 15;              /* seconds on the results screen before the next map */
@@ -129,7 +130,7 @@ export class GameRoom extends DurableObject {
     this.lobby = true;
     this.autoAt = this.auto && afterRound ? Date.now() + AUTO_WAIT * 1000 : 0;
     if (tell) this.broadcast({t:'ld'});
-    this.sim.setMinStrands(0);
+    this.sim.setMinStrands(LOBBY_STRANDS);   /* a few harmless practice bots (no cuts in the lobby; they never hunt) */
     this.sim.reset(null, {lobby:true});
     this.sim.start();
     if (tell) this.resync();
