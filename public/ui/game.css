@@ -33,7 +33,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .trk .nx{--c:var(--muted);display:inline-flex;align-items:center;gap:4px;font:700 var(--fs-xs)/1 var(--font-body);color:var(--muted)}
 .trk .nx b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--pond);font:800 var(--fs-sm)/1 var(--font-mono)}
 .trk .hd .meta{font-weight:400}
-.trk.ready{border-color:var(--stain);box-shadow:0 0 0 2px var(--stain),var(--shadow-float)}
+.trk.ready{border-color:var(--stain);box-shadow:0 0 0 var(--line-w) var(--stain),var(--shadow-float)}
 .trk.ready .go{color:var(--stain)}
 .trk .row{display:flex;gap:6px;align-items:center;justify-content:center}
 .trk .off{font:700 var(--fs-xs)/1 var(--font-body);color:var(--warn)}
@@ -114,7 +114,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .mode .tag{margin-left:8px;vertical-align:2px}
 /* joining a room: a codon name, and the room box */
 .codon{display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 0}
-.cd{--c:var(--muted);width:54px;height:62px;border-radius:var(--r-md);border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);font:800 28px/1 var(--font-mono);cursor:pointer}
+.cd{--c:var(--muted);width:54px;height:62px;border-radius:var(--r-md);border:var(--line-w) solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);font:800 28px/1 var(--font-mono);cursor:pointer}
 .cd:hover{filter:brightness(1.15)}
 .cd.dice{width:44px;height:44px;font-size:var(--fs-3xl);border-style:dashed;margin-left:6px}
 .room{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
@@ -135,13 +135,13 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .brk h3{margin:0;font:700 var(--fs-sm) var(--font-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 
 /* ---------- segments and letters ---------- */
-.seg{padding:2px 7px;border:1.5px solid var(--stain);border-radius:var(--r-pill);font-weight:600;white-space:nowrap}
+.seg{padding:2px 7px;border:var(--line-w) solid var(--stain);border-radius:var(--r-pill);font-weight:600;white-space:nowrap}
 .seg.core{background:var(--stain);color:var(--on-stain)}
 .seg.dmg{border-style:dashed;color:var(--muted);text-decoration:line-through}
 .seg.weak{border-style:dotted}
 .seg.lucky{border-color:var(--sun);box-shadow:0 0 6px color-mix(in srgb,var(--sun) 60%,transparent)}
 .seg .st{font:400 var(--fs-2xs) var(--font-mono);margin-left:4px;opacity:.85}
-.chip{--c:var(--muted);width:19px;height:22px;border-radius:var(--r-2xs);border:1.5px dashed var(--c);color:var(--c);font:700 var(--fs-sm)/19px var(--font-mono);text-align:center;opacity:.75}
+.chip{--c:var(--muted);width:19px;height:22px;border-radius:var(--r-2xs);border:var(--line-w) dashed var(--c);color:var(--c);font:700 var(--fs-sm)/19px var(--font-mono);text-align:center;opacity:.75}
 /* the recipe list */
 .recipes{display:grid;gap:4px}
 .rec{width:100%;display:grid;gap:3px;text-align:left;padding:6px 8px;border:var(--line-w) solid var(--line);border-radius:var(--r-sm);background:var(--surface);cursor:pointer}
@@ -212,6 +212,10 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 @keyframes vd{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-7px);opacity:1}}
 /* the interface is hidden while a sheet (start, join, results) is up, rather than showing dimmed behind it */
 .behindSheet{visibility:hidden}
+/* every interface line is --line-w wide (2px): icons included, whatever size they are drawn at */
+.rec .ic *,.menuBtn svg *,.watch svg *,.sl svg *{vector-effect:non-scaling-stroke}
+.rec .ic,.menuBtn svg,.watch svg{stroke-width:var(--line-w)}
+.sl svg line,.sl svg circle[stroke]{stroke-width:var(--line-w)}
 /* the start screen's three choices, side by side */
 .modes .btn{flex:1;justify-content:center}
 

@@ -71,7 +71,7 @@ let world = null, surf = null, worldHash = 0;
    fill     0..1   how strongly each band is filled with its place's colour (0: the deep colour everywhere)
    depth    0..1.5 how much darker each deeper band gets (1: the lab's steps; 0: every band equally bright)
    line     0..1   the outline drawn where each band starts
-   lineW    px     its width, at normal zoom
+   lineW    ×      its width, times THE line width (tokens.css --line-w, 2px on screen at normal zoom): keep it 1
    lineFade 0..1   how much the outlines dim with depth (0: every line equally bright)
    wall     0..1   the least brightness walls keep, so they read as solid even with no fill
    deep     [r,g,b] the colour of the black depths, and of the ground where fill is 0
@@ -442,6 +442,13 @@ function setSoft(px, mode){ if (px === softPx && (mode || softMode) === softMode
    eye. Their 'sides' are the same shapes darkened, stacked between one layer and the next like cliff faces */
 /* low detail (the Lo button, or switched on by itself on a slow device) draws the ground flat */
 let lowDetail = false;
+/* THE line width (tokens.css --line-w), in map units: LWm for the hazards drawn each frame at the current zoom;
+   terrLine for the terrain's band lines, at normal zoom (they are drawn into cached pictures, so a new value redraws them) */
+let LWm = 2, terrLine = 1.6;
+function setLineW(v, normal){
+  LWm = v;
+  if (normal && Math.abs(normal - terrLine) / terrLine > 0.12){ terrLine = normal; clearChunks(); }
+}
 function setLow(v){ v = !!v; if (v === lowDetail) return; lowDetail = v; clearChunks(); }
 const parallaxLayers = Lk => !lowDetail && Lk.gap > 0 ? Math.max(1, Math.min(4, Math.round(Lk.layers || 3))) : 0;
 function renderWorldChunk(kx, ky){ const j = worldChunkJob(kx, ky); j.run(Infinity); return j.result; }
@@ -454,7 +461,7 @@ function worldChunkJob(kx, ky){
   const x0 = kx * S - pad, y0 = ky * S - pad, m = n + 1, ev = new Float32Array(m * m);
   /* elevation rows are read as the pixel rows that need them are drawn */
   let evRow = 0; const fillEv = upto => { for (; evRow <= upto && evRow < m; evRow++) for (let px = 0; px < m; px++) ev[evRow * m + px] = surf.elev(x0 + (px + 0.5) * step, y0 + (evRow + 0.5) * step); };
-  const [d0, d1, d2] = Lk.deep, fill = Lk.fill, sp = Lk.depth, lineA = Lk.line, lw = Math.max(0.3, Lk.lineW) * 0.8, fade = Lk.lineFade, wallB = Lk.wall, wl = Lk.wallLine == null ? 1 : Lk.wallLine;
+  const [d0, d1, d2] = Lk.deep, fill = Lk.fill, sp = Lk.depth, lineA = Lk.line, lw = Math.max(0.3, Lk.lineW) * terrLine / step, fade = Lk.lineFade, wallB = Lk.wall, wl = Lk.wallLine == null ? 1 : Lk.wallLine;
   const brt = Lk.bright == null ? 1 : Lk.bright, sat = Lk.sat == null ? 1 : Lk.sat, tone = brt !== 1 || sat !== 1;
   const bright = BR.map(v => Math.max(0, 1 - (1 - v) * sp)), lineM = BR.map(v => 1 - fade * (1 - v));
   /* the raised bands' pictures, and the box each one's pixels fall in */
@@ -639,7 +646,7 @@ function drawBase(g, camX, camY, vw, vh, t){
     if (!p.salt || !seen(p.x, p.y, p.r + 60, camX, camY, vw, vh)) continue;
     const k = Math.max(0, (0.45 - tide) / 0.45);
     g.globalAlpha = 0.12 + 0.3 * k; g.fillStyle = '#6f9a5c'; g.beginPath(); g.arc(p.x, p.y, p.r * 0.85, 0, TAU); g.fill();
-    g.globalAlpha = 0.5 + 0.4 * k; g.setLineDash([3, 6]); g.strokeStyle = '#8fc07a'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    g.globalAlpha = 0.5 + 0.4 * k; g.setLineDash([3, 6]); g.strokeStyle = '#8fc07a'; g.lineWidth = LWm; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   }
   /* the UV shallows: sunlight glints, a few points in each shallow cell twinkling briefly, so the shallows read as
      bright, sunlit water without drawing the cell grid. Stateless (a function of the clock), so nothing is stored */
@@ -707,7 +714,7 @@ function drawOver(g, camX, camY, vw, vh, t){
       g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r + 50, 0, TAU); g.fill();
       for (let k = 0; k < 3; k++){
         const u = (t * 0.3 + k / 3 + q.ph) % 1, p2 = proj(q.x, q.y, par.top * (1 - u));
-        g.globalAlpha = 0.35 * Math.sin(Math.PI * u); g.strokeStyle = '#ffb070'; g.lineWidth = 2; g.beginPath(); g.arc(p2.x, p2.y, r * (0.35 + 0.5 * u) * p2.z, 0, TAU); g.stroke();
+        g.globalAlpha = 0.35 * Math.sin(Math.PI * u); g.strokeStyle = '#ffb070'; g.lineWidth = LWm; g.beginPath(); g.arc(p2.x, p2.y, r * (0.35 + 0.5 * u) * p2.z, 0, TAU); g.stroke();
       }
       g.globalAlpha = 1; continue;
     }
@@ -750,7 +757,7 @@ function drawOver(g, camX, camY, vw, vh, t){
     /* the first moments: a shockwave racing out and embers thrown from the bowl */
     if (c.age < 1.4){
       const u = c.age / 1.4, R = c.r * (0.6 + 2.2 * smooth01(u));
-      g.globalAlpha = 0.7 * (1 - u); g.strokeStyle = '#ffd2a0'; g.lineWidth = 10 * (1 - u) + 2; g.beginPath(); g.arc(c.x, c.y, R, 0, TAU); g.stroke();
+      g.globalAlpha = 0.7 * (1 - u); g.strokeStyle = '#ffd2a0'; g.lineWidth = LWm; g.beginPath(); g.arc(c.x, c.y, R, 0, TAU); g.stroke();
       g.fillStyle = '#ffb36a';
       for (let e = 0; e < 14; e++){ const a = hash(e, Math.round(c.x)) * TAU, d = c.r * (0.4 + 1.6 * smooth01(u) * (0.6 + 0.6 * hash(e, 7))); g.globalAlpha = 0.9 * (1 - u); g.fillRect(c.x + Math.cos(a) * d - 2, c.y + Math.sin(a) * d - 2, 4, 4); }
     }
@@ -758,7 +765,7 @@ function drawOver(g, camX, camY, vw, vh, t){
     const gr = g.createRadialGradient(c.x, c.y, c.r * 0.1, c.x, c.y, c.r);
     gr.addColorStop(0, `rgba(240,130,60,${(0.4 * k).toFixed(3)})`); gr.addColorStop(1, 'rgba(120,50,30,0)');
     g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(c.x, c.y, c.r, 0, TAU); g.fill();
-    g.globalAlpha = 0.35 * k + 0.12; g.strokeStyle = '#7a5644'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, c.r * 1.05, 0, TAU); g.stroke(); g.globalAlpha = 1;
+    g.globalAlpha = 0.35 * k + 0.12; g.strokeStyle = '#7a5644'; g.lineWidth = LWm; g.beginPath(); g.arc(c.x, c.y, c.r * 1.05, 0, TAU); g.stroke(); g.globalAlpha = 1;
   }
   /* black smokers: towers pouring black, scalding plumes */
   /* black smokers: the heat starts at the chimney's floor, deep down, and rises through the layers as rings that grow
@@ -772,7 +779,7 @@ function drawOver(g, camX, camY, vw, vh, t){
     g.fillStyle = cg; g.beginPath(); g.arc(fl.x, fl.y, s.r * 0.9 * fl.z, 0, TAU); g.fill();
     for (let k = 0; k < 5; k++){
       const u = (t * 0.45 + k / 5) % 1, p2 = proj(s.x, s.y, par.top * (1 - u)), w = 1 - u;
-      g.globalAlpha = 0.55 * Math.sin(Math.PI * Math.min(1, u * 1.2)) * (0.4 + 0.6 * w); g.strokeStyle = u < 0.5 ? '#ffb070' : '#ff6a3c'; g.lineWidth = 2 + 3 * w;
+      g.globalAlpha = 0.55 * Math.sin(Math.PI * Math.min(1, u * 1.2)) * (0.4 + 0.6 * w); g.strokeStyle = u < 0.5 ? '#ffb070' : '#ff6a3c'; g.lineWidth = LWm;
       g.beginPath(); g.arc(p2.x, p2.y, s.r * (0.3 + 0.55 * u) * p2.z, 0, TAU); g.stroke();
     }
     /* the black plume at the top */
@@ -780,7 +787,7 @@ function drawOver(g, camX, camY, vw, vh, t){
     /* where it burns: a red disc with a solid edge that throbs a little */
     const th = 0.5 + 0.5 * Math.sin(t * 4 + s.x);
     g.globalAlpha = 0.14 + 0.06 * th; g.fillStyle = '#ff4a2a'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, TAU); g.fill();
-    g.globalAlpha = 0.75 + 0.2 * th; g.strokeStyle = '#ff6a3c'; g.lineWidth = 2.5; g.stroke(); g.globalAlpha = 1;
+    g.globalAlpha = 0.75 + 0.2 * th; g.strokeStyle = '#ff6a3c'; g.lineWidth = LWm; g.stroke(); g.globalAlpha = 1;
   }
   /* geysers: steam, bubbling, then a burst */
   /* geysers: a vent in the hot-spring floor with bubbles rising from it, faster as the burst nears. While it bubbles, a
@@ -790,30 +797,30 @@ function drawOver(g, camX, camY, vw, vh, t){
     const bub = q.phase === 'bubble', bur = q.phase === 'burst';
     const v = proj(q.x, q.y, par.top * 0.6);
     g.globalAlpha = 0.8; g.fillStyle = '#0a1616'; g.beginPath(); g.arc(v.x, v.y, q.r * 0.28 * v.z, 0, TAU); g.fill();
-    g.globalAlpha = 0.55; g.strokeStyle = '#bfeeea'; g.lineWidth = 2; g.stroke();
+    g.globalAlpha = 0.55; g.strokeStyle = '#bfeeea'; g.lineWidth = LWm; g.stroke();
     const rate = bub ? 2.4 : bur ? 0 : 0.5, nb = bub ? 9 : 4;
     for (let k = 0; k < nb && !bur; k++){
       const u = (t * rate + hash(k, 3)) % 1, a = hash(k, 9) * TAU + t * 0.3, d = q.r * 0.25 * hash(k, 5) * (0.4 + u);
       const p2 = proj(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, par.top * 0.6 * (1 - u));
-      g.globalAlpha = 0.65 * Math.sin(Math.PI * u); g.strokeStyle = '#e6fbf8'; g.lineWidth = 1.5; g.beginPath(); g.arc(p2.x, p2.y, 3 + 4 * u, 0, TAU); g.stroke();
+      g.globalAlpha = 0.65 * Math.sin(Math.PI * u); g.strokeStyle = '#e6fbf8'; g.lineWidth = LWm; g.beginPath(); g.arc(p2.x, p2.y, 3 + 4 * u, 0, TAU); g.stroke();
     }
-    g.globalAlpha = bub ? 0.4 + 0.3 * Math.sin(t * 16) : 0.22; g.strokeStyle = '#d8f4f2'; g.lineWidth = 2; g.setLineDash(bub ? [] : [6, 10]);
+    g.globalAlpha = bub ? 0.4 + 0.3 * Math.sin(t * 16) : 0.22; g.strokeStyle = '#d8f4f2'; g.lineWidth = LWm; g.setLineDash(bub ? [] : [6, 10]);
     g.beginPath(); g.arc(q.x, q.y, q.r * 0.75, 0, TAU); g.stroke(); g.setLineDash([]);
     if (bub && q.to){
       /* where it throws you: an arc bowed to one side, dots marching along it */
       const dx = q.to.x - q.x, dy = q.to.y - q.y, L = Math.hypot(dx, dy) || 1, mx = (q.x + q.to.x) / 2 - dy / L * L * 0.25, my = (q.y + q.to.y) / 2 + dx / L * L * 0.25;
-      g.globalAlpha = 0.55; g.strokeStyle = '#d8f4f2'; g.lineWidth = 3; g.setLineDash([2, 14]); g.lineDashOffset = -t * 40; g.lineCap = 'round';
+      g.globalAlpha = 0.55; g.strokeStyle = '#d8f4f2'; g.lineWidth = LWm; g.setLineDash([2, 14]); g.lineDashOffset = -t * 40; g.lineCap = 'round';
       g.beginPath(); g.moveTo(q.x, q.y); g.quadraticCurveTo(mx, my, q.to.x, q.to.y); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt';
       g.globalAlpha = 0.5; g.beginPath(); g.arc(q.to.x, q.to.y, 40, 0, TAU); g.stroke();
     }
-    if (bur){ const u = 1 - q.t / 0.7; g.globalAlpha = 0.6 * (1 - u); g.strokeStyle = '#e8fbfa'; g.lineWidth = 6; g.beginPath(); g.arc(q.x, q.y, q.r * (0.5 + 0.9 * u), 0, TAU); g.stroke(); g.fillStyle = '#e8fbfa'; g.globalAlpha = 0.25 * (1 - u); g.fill(); }
+    if (bur){ const u = 1 - q.t / 0.7; g.globalAlpha = 0.6 * (1 - u); g.strokeStyle = '#e8fbfa'; g.lineWidth = LWm; g.beginPath(); g.arc(q.x, q.y, q.r * (0.5 + 0.9 * u), 0, TAU); g.stroke(); g.fillStyle = '#e8fbfa'; g.globalAlpha = 0.25 * (1 - u); g.fill(); }
     g.globalAlpha = 1;
   }
   /* the mending ice (the high ice veins, K.BRINE): a quiet cold shimmer, so where healing happens can be read at a
      glance: in each cell a small asterisk now and then fades in and out. Stateless, like the UV glints */
   {
     const cx0 = Math.max(0, Math.floor(camX / CELL)), cx1 = Math.min(GW - 1, Math.floor((camX + vw) / CELL)), cy0 = Math.max(0, Math.floor(camY / CELL)), cy1 = Math.min(GH - 1, Math.floor((camY + vh) / CELL));
-    g.strokeStyle = '#cfeeff'; g.lineWidth = 1.2; g.lineCap = 'round';
+    g.strokeStyle = '#cfeeff'; g.lineWidth = LWm; g.lineCap = 'round';
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
       const id = cy * GW + cx; if (grid[id] !== K.BRINE) continue;
       const per = 4 + hash(id, 11) * 4, ph = (t / per + hash(id, 12)) % 1; if (ph > 0.3) continue;
@@ -845,7 +852,7 @@ function drawWarnings(g, camX, camY, vw, vh, t, early, text){
     if (u.t > early || !seen(u.x, u.y, u.r + 40, camX, camY, vw, vh)) continue;
     const pulse = 0.5 + 0.5 * Math.sin(t * 14);
     g.globalAlpha = 0.1 + 0.14 * pulse; g.fillStyle = '#e8e2a0'; g.beginPath(); g.arc(u.x, u.y, u.r, 0, TAU); g.fill();
-    g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = '#e3c54a'; g.setLineDash([10, 8]); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = 1; g.lineWidth = LWm; g.strokeStyle = '#e3c54a'; g.setLineDash([10, 8]); g.stroke(); g.setLineDash([]);
     /* time left as a ring that recedes around the zone, rather than a number */
     timerRing(g, u.x, u.y, u.r + 12, Math.max(0, u.t) / Math.max(u.t0 || early, 0.1), '#ffe27a');
     text('UV', u.x, u.y - u.r - 22);
@@ -853,9 +860,9 @@ function drawWarnings(g, camX, camY, vw, vh, t, early, text){
   for (const m of meteors){
     if (!seen(m.x, m.y, m.r + 400, camX, camY, vw, vh)) continue;
     const k = 1 - m.t / 4.5;
-    g.globalAlpha = 0.2 + 0.3 * k; g.strokeStyle = '#ff9a5a'; g.lineWidth = 3; g.setLineDash([12, 8]); g.beginPath(); g.arc(m.x, m.y, m.r, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = 0.2 + 0.3 * k; g.strokeStyle = '#ff9a5a'; g.lineWidth = LWm; g.setLineDash([12, 8]); g.beginPath(); g.arc(m.x, m.y, m.r, 0, TAU); g.stroke(); g.setLineDash([]);
     const sx = m.x - 900 * (1 - k), sy = m.y - 700 * (1 - k);
-    g.globalAlpha = 0.9; g.strokeStyle = '#ffd2a0'; g.lineWidth = 4; g.beginPath(); g.moveTo(sx - 120, sy - 95); g.lineTo(sx, sy); g.stroke();
+    g.globalAlpha = 0.9; g.strokeStyle = '#ffd2a0'; g.lineWidth = LWm; g.beginPath(); g.moveTo(sx - 120, sy - 95); g.lineTo(sx, sy); g.stroke();
     g.fillStyle = '#fff3e0'; g.beginPath(); g.arc(sx, sy, 7, 0, TAU); g.fill(); g.globalAlpha = 1;
     timerRing(g, m.x, m.y, m.r + 14, Math.max(0, m.t) / 4.5, '#ffb27a');
     text('METEORITE', m.x, m.y - m.r - 24);
@@ -864,8 +871,8 @@ function drawWarnings(g, camX, camY, vw, vh, t, early, text){
 /* a warning's time left: a ring from 12 o'clock, clockwise, that shrinks to nothing as the moment arrives */
 function timerRing(g, x, y, r, f, col){
   f = Math.max(0, Math.min(1, f)); if (f <= 0) return;
-  g.globalAlpha = 0.25; g.strokeStyle = col; g.lineWidth = 6; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
-  g.globalAlpha = 0.95; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * f); g.stroke();
+  g.globalAlpha = 0.25; g.strokeStyle = col; g.lineWidth = LWm; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+  g.globalAlpha = 0.95; g.lineWidth = LWm; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * f); g.stroke();
   g.lineCap = 'butt'; g.globalAlpha = 1;
 }
 let label = (g, t, x, y) => { g.font = '800 42px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(230,235,255,.13)'; g.fillText(t, x, y); };
@@ -1009,7 +1016,7 @@ function randomOf(types){
 }
 
 return {get W(){ return W; }, get H(){ return H; }, get world(){ return world; }, get surface(){ return surf; }, get worldHash(){ return world ? worldHash : 0; }, get worldLook(){ return JSON.parse(JSON.stringify(look)); }, setWorldLook, LOOK_BASE, CELL, K, CELLS, generate, update, typeAt, cellAt, solidAt, speedAt, flowAt, zoneAt, shelterAt, saltAt, smokerAt, lowTide, poolAt,
-  spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, drawMinimap, drawOverview, boost, ready,
+  spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, setLineW, drawMinimap, drawOverview, boost, ready,
   setLabelDrawer:f => { label = f; },
   get lavas(){ return lavas; }, lavaAt, lavaNear, lowsOf, warm, setLow,
   get lobby(){ return lobby; }, get tide(){ return tide; }, get springs(){ return springs; }, get smokers(){ return smokers; }, get rafts(){ return rafts; }, get pools(){ return pools; },

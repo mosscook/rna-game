@@ -19,7 +19,7 @@
   /* ---------- 1. knobs ---------- */
   --ui-zoom:1;            /* size of all floating interface: 1 as shipped, about 1.3 for a projector */
   --round:0;              /* roundness: 1 for rounded, 0 for square corners (Moss's look, 29 Nov 2026) */
-  --line-w:2px;           /* weight of the outlines on panels, buttons and fields */
+  --line-w:2px;           /* THE line width: every border, outline and stroke, in the interface and on the map (strands, terrain lines, hazards), is this wide on screen. A few exceptions, each marked where it is: text halos, the wall's emphasised edge, bodies (goo, lava), soft glows */
   --glass-op:80%;         /* how solid floating panels are over the soup (no blur: blur over a moving canvas is slow on Chromebooks) */
   --edge-op:100%;          /* how strong their outlines are */
   --shadow-a:0;           /* how dark shadows are (0: none) */

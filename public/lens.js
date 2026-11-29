@@ -85,6 +85,7 @@ function create({pond, under, MAP, low = () => false}){
   /* ---------- motes: world-anchored particles in parallax layers ----------
      Each layer is cut into square tiles in its own (parallax) space; a tile's particles come from a hash of the tile,
      so the same particles are always in the same places when you swim back, and only visible tiles are drawn */
+  /* the motes are small pictures drawn at many sizes, so their lines are an exception to THE line width */
   const TINT = '210,240,230';
   const motesSprites = (() => {
     const mk = draw => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.translate(16, 16); draw(g); return c; };

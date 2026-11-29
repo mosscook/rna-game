@@ -738,10 +738,10 @@ function nucGlyph(c, q, t, need){
   const pur = PUR[q.b], r = (pur ? 9.5 : 6.6) * (0.6 + 0.4 * k), L = (pur ? 16 : 12) * (0.6 + 0.4 * k), a = q.ang + (still ? 0 : t * q.spin);
   if (k < 1) c.globalAlpha = k;
   const bx = q.x - Math.cos(a) * L, by = q.y - Math.sin(a) * L;
-  c.strokeStyle = T[q.b]; c.lineWidth = 1.8; c.beginPath(); c.moveTo(bx, by); c.lineTo(q.x, q.y); c.stroke();
+  c.strokeStyle = T[q.b]; c.lineWidth = LW; c.beginPath(); c.moveTo(bx, by); c.lineTo(q.x, q.y); c.stroke();
   c.fillStyle = T[q.b]; c.beginPath(); c.arc(q.x, q.y, r, 0, TAU); c.fill();
   c.font = pur ? `700 11.5px ${T.mono}` : `700 9px ${T.mono}`; c.fillStyle = T.pond; c.fillText(q.b, q.x, q.y + 0.5);
-  if (need){ c.beginPath(); c.arc(q.x, q.y, r + 4, 0, TAU); c.lineWidth = 1.6; c.strokeStyle = T.ink; c.globalAlpha = 0.6 * k; c.stroke(); }
+  if (need){ c.beginPath(); c.arc(q.x, q.y, r + 4, 0, TAU); c.lineWidth = LW; c.strokeStyle = T.ink; c.globalAlpha = 0.6 * k; c.stroke(); }
   c.globalAlpha = 1;
 }
 /* a name or note over the map. Stroked text is slow to draw, so each label is drawn once into a small picture at the
@@ -756,7 +756,7 @@ function label(c, text, x, y, col, size){
     const w = c.measureText(text).width + 10, h = size * 1.6 + 8, base = size * 1.15 + 4, cv2 = document.createElement('canvas');
     cv2.width = Math.max(1, Math.ceil(w * k)); cv2.height = Math.max(1, Math.ceil(h * k));
     const g2 = cv2.getContext('2d'); g2.scale(k, k); g2.font = font; g2.textAlign = 'center'; g2.textBaseline = 'alphabetic';
-    g2.lineWidth = 4; g2.lineJoin = 'round'; g2.strokeStyle = T.pond; g2.strokeText(text, w / 2, base); g2.fillStyle = col; g2.fillText(text, w / 2, base);
+    g2.lineWidth = 4; /* a text halo: an exception to LINE */ g2.lineJoin = 'round'; g2.strokeStyle = T.pond; g2.strokeText(text, w / 2, base); g2.fillStyle = col; g2.fillText(text, w / 2, base);
     sp = {c:cv2, w, h, base}; labelCache.set(key, sp);
     if (labelCache.size > 300) labelCache.delete(labelCache.keys().next().value);
   }
@@ -799,6 +799,10 @@ function watchRipples(){
     else { const e = s.nodes[s.nodes.length - 1] || h; fx.push({t:0, x:e.x, y:e.y, col:lastWas || 'ink', r:26, dur:0.7, kind:'ripple'}); }
   }
 }
+/* THE line width (tokens.css --line-w, 2px): every stroke drawn on the map is this wide on screen. LW is it in map
+   units for the current zoom, set at the start of each frame's drawing (and handed to the map for its hazards) */
+const LINE = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--line-w')) || 2;
+let LW = LINE;
 /* the minimap is off (Nov 29); the code stays, so true brings it back */
 const SHOW_MINIMAP = false;
 const MAX_LOOSE = 16;   /* the loose tail's limit (sim.js MAXLOOSE) */
@@ -860,7 +864,7 @@ function drawGoo(camX, camY, vw, vh){
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
   g.setTransform(k, 0, 0, k, -camX * k, -camY * k); g.lineCap = 'round'; g.lineJoin = 'round';
   const op = new Map(out.map(s => [s, s.outline.all ? pathOf(s) : outlinePath(s)]));
-  for (const s of out){ const o = s.outline, q = op.get(s); if (!q) continue; g.globalAlpha = Math.max(0, Math.min(1, o.alpha)); g.strokeStyle = o.col || defaultGoo; g.lineWidth = o.w; g.stroke(q); }
+  for (const s of out){ const o = s.outline, q = op.get(s); if (!q) continue; g.globalAlpha = Math.max(0, Math.min(1, o.alpha)); g.strokeStyle = o.col || defaultGoo; g.lineWidth = o.inner + 2 * LW; g.stroke(q); }
   g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1;
   for (const s of out){ const q = op.get(s); if (q){ g.lineWidth = s.outline.inner; g.stroke(q); } }
   g.globalCompositeOperation = 'source-over';
@@ -885,8 +889,8 @@ function drawSpines(){
     const o = s.outline, N = s.nodes; if (!o.bb || !N.length) continue;
     const pts = i => i === 0 ? s.head : N[i - 1], q = new Path2D(); smoothInto(q, pts, 0, N.length);
     ctx.globalAlpha = Math.max(0, Math.min(1, o.alpha)); ctx.strokeStyle = o.spine || defaultSpine;
-    if (o.ribbon){ ctx.globalAlpha *= 0.3; ctx.lineWidth = o.lw / 0.6 * 4; ctx.stroke(q); ctx.globalAlpha = Math.max(0, Math.min(1, o.alpha)); }
-    ctx.lineWidth = o.lw; ctx.stroke(q);
+    if (o.ribbon){ ctx.globalAlpha *= 0.3; ctx.lineWidth = LW * 4; /* a band, an exception */ ctx.stroke(q); ctx.globalAlpha = Math.max(0, Math.min(1, o.alpha)); }
+    ctx.lineWidth = LW; ctx.stroke(q);
     /* nicks over damaged letters */
     const dm = s.damaged; let nick = null;
     for (let i = 0; i < N.length; i++){
@@ -895,7 +899,7 @@ function drawSpines(){
       if (hi > lo){ nick = nick || new Path2D(); smoothInto(nick, k => N[k], lo, hi); }
       i = j;
     }
-    if (nick){ ctx.save(); ctx.lineCap = 'butt'; ctx.strokeStyle = voidCol; ctx.lineWidth = o.nickW; ctx.setLineDash(o.dash); ctx.stroke(nick); ctx.restore(); }
+    if (nick){ ctx.save(); ctx.lineCap = 'butt'; ctx.strokeStyle = voidCol; ctx.lineWidth = LW + 1.6; /* covers the backbone, so a little wider */ ctx.setLineDash(o.dash); ctx.stroke(nick); ctx.restore(); }
   }
   ctx.restore();
 }
@@ -921,8 +925,8 @@ function drawBases(){
   for (const f of L.frags) if (f.s.visible) add(f.s);
   ctx.save(); ctx.lineCap = 'butt';
   for (const q of buckets.values()){
-    ctx.globalAlpha = q.a; ctx.strokeStyle = q.col; ctx.fillStyle = q.col; ctx.lineWidth = stemW;
-    if (q.dm){ ctx.setLineDash([1.5, 2]); ctx.stroke(q.stems); ctx.setLineDash([]); ctx.lineWidth = Math.max(0.8, stemW * 1.2 / 1.3); ctx.stroke(q.dots); }
+    ctx.globalAlpha = q.a; ctx.strokeStyle = q.col; ctx.fillStyle = q.col; ctx.lineWidth = LW;
+    if (q.dm){ ctx.setLineDash([1.5, 2]); ctx.stroke(q.stems); ctx.setLineDash([]); ctx.lineWidth = LW; ctx.stroke(q.dots); }
     else { ctx.stroke(q.stems); ctx.fill(q.dots); }
   }
   ctx.restore();
@@ -939,9 +943,9 @@ function crystal(c, x, y, r, a){
 function drawFrost(e, k){
   const grow = Math.min(1, k * 2.2), fade = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55, r = e.r * (0.35 + 0.65 * grow);
   tx.save(); tx.strokeStyle = ICE_COL; tx.lineCap = 'round';
-  tx.globalAlpha = 0.85 * fade; tx.lineWidth = 2; tx.beginPath(); crystal(tx, e.x, e.y, r * 0.7, e.x * 0.01); tx.stroke();
+  tx.globalAlpha = 0.85 * fade; tx.lineWidth = LW; tx.beginPath(); crystal(tx, e.x, e.y, r * 0.7, e.x * 0.01); tx.stroke();
   /* a few small asterisks thrown out around it */
-  tx.globalAlpha = 0.6 * fade; tx.lineWidth = 1.2; tx.beginPath();
+  tx.globalAlpha = 0.6 * fade; tx.lineWidth = LW; tx.beginPath();
   for (let s2 = 0; s2 < 6; s2++){ const a = s2 * 1.047 + e.y * 0.01, rr = r * (0.75 + 0.35 * grow); crystal(tx, e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, 3 + 2 * fade, a); }
   tx.stroke();
   /* sparkle on a ring */
@@ -951,7 +955,7 @@ function drawFrost(e, k){
   tx.restore();
 }
 function drawIceMending(t){
-  tx.save(); tx.strokeStyle = ICE_COL; tx.lineCap = 'round'; tx.lineWidth = 1;
+  tx.save(); tx.strokeStyle = ICE_COL; tx.lineCap = 'round'; tx.lineWidth = LW;
   for (const p of L.players){
     if (!p.alive || !p.s.visible) continue;
     const h = p.s.head, cell = MAP.cellAt(h.x, h.y); if (!cell || !cell.mends) continue;
@@ -968,7 +972,7 @@ function drawIceMending(t){
         const n = p.s.nodes[i]; if (!n) continue;
         const tw = 0.5 + 0.5 * Math.sin(t * (3 + 3 * near) + i * 1.9), a = (0.3 + 0.65 * near) * tw;
         if (a < 0.05) continue;
-        tx.globalAlpha = a; tx.lineWidth = 1 + 0.6 * near; tx.beginPath(); crystal(tx, n.x + Math.sin(i * 2.3) * 7, n.y + Math.cos(i * 1.7) * 7, 2.5 + 3.5 * near, i + t * 0.6); tx.stroke();
+        tx.globalAlpha = a; tx.lineWidth = LW; tx.beginPath(); crystal(tx, n.x + Math.sin(i * 2.3) * 7, n.y + Math.cos(i * 1.7) * 7, 2.5 + 3.5 * near, i + t * 0.6); tx.stroke();
       }
     }
   }
@@ -997,6 +1001,7 @@ function draw(t){
   const whole = fullMap && watching(), normal = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
   if (!whole) smart = null;
   scale = whole ? smartView(t, normal).s : normal;
+  LW = LINE / scale; MAP.setLineW(LW, LINE / normal);
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
   /* the camera glides after a point between the head and the middle of the body, like the specimen's */
   const nn = fp.s.nodes; let bx = mh.x, by = mh.y;
@@ -1026,7 +1031,7 @@ function draw(t){
   const need = wantedLetters();
   ctx.lineCap = 'round';
   for (const q of L.nucs) if (seen(q.x, q.y, 20)) nucGlyph(ctx, q, t, need[q.b]);
-  ctx.lineWidth = 2; ctx.strokeStyle = T.line; ctx.strokeRect(0, 0, W, H);
+  ctx.lineWidth = LW; ctx.strokeStyle = T.line; ctx.strokeRect(0, 0, W, H);
 
   /* the strand layer follows the same camera; strands far off screen keep swimming but are not drawn */
   const pad = 250;
@@ -1051,7 +1056,7 @@ function draw(t){
     if (!p.alive) continue;
     const h = p.s.head; if (!seen(h.x, h.y, 80)) continue;   /* names off screen are not drawn */
     if (whole){ label(tx, p.name, h.x, h.y - 14 / scale, T[p.col], 12 / scale); continue; }   /* names stay readable at any zoom */
-    if (p.inv > 0 && Math.floor(t * 8) % 2){ tx.beginPath(); tx.arc(h.x, h.y, 9, 0, TAU); tx.lineWidth = 1.5; tx.strokeStyle = T[p.col]; tx.stroke(); }
+    if (p.inv > 0 && Math.floor(t * 8) % 2){ tx.beginPath(); tx.arc(h.x, h.y, 9, 0, TAU); tx.lineWidth = LW; tx.strokeStyle = T[p.col]; tx.stroke(); }
     label(tx, p.name, h.x, h.y - 18, T[p.col]);
     /* full: no more letters fit (the loose tail, or the whole strand). Your strand (or the one watched) says so: a closed
        amber ring on its tail end and "full" under its name, until something is folded, dropped or cut */
@@ -1059,7 +1064,7 @@ function draw(t){
       const full = p.s.length >= RS.MAXLEN ? 'full: longest a strand can be' : p.s.tail.length >= MAX_LOOSE ? 'full: fold or drop' : '';
       if (full){
         const e = p.s.nodes[p.s.nodes.length - 1] || h, pu = 0.6 + 0.4 * Math.sin(t * 5);
-        tx.lineWidth = 2; tx.strokeStyle = T.warn; tx.globalAlpha = pu; tx.beginPath(); tx.arc(e.x, e.y, 9, 0, TAU); tx.stroke(); tx.globalAlpha = 1;
+        tx.lineWidth = LW; tx.strokeStyle = T.warn; tx.globalAlpha = pu; tx.beginPath(); tx.arc(e.x, e.y, 9, 0, TAU); tx.stroke(); tx.globalAlpha = 1;
         label(tx, full, h.x, h.y + 20, T.warn, 10);
       }
     }
@@ -1075,7 +1080,7 @@ function draw(t){
         const r = 6 + 2 * Math.sin(t * 4 + f.start); tx.fillStyle = T.sun; tx.globalAlpha = 0.9; tx.beginPath();
         for (let k = 0; k < 8; k++){ const a = k * Math.PI / 4 + t * 0.8, rr = k % 2 ? r * 0.35 : r; tx.lineTo(n.x + Math.cos(a) * rr, n.y + Math.sin(a) * rr); }
         tx.closePath(); tx.fill(); tx.globalAlpha = 1;
-      } else { tx.setLineDash([2, 4]); tx.lineWidth = 1.5; tx.strokeStyle = T.warn; tx.globalAlpha = 0.6; tx.beginPath(); tx.arc(n.x, n.y, 14, 0, TAU); tx.stroke(); tx.setLineDash([]); tx.globalAlpha = 1; }
+      } else { tx.setLineDash([2, 4]); tx.lineWidth = LW; tx.strokeStyle = T.warn; tx.globalAlpha = 0.6; tx.beginPath(); tx.arc(n.x, n.y, 14, 0, TAU); tx.stroke(); tx.setLineDash([]); tx.globalAlpha = 1; }
     }
   }
   /* warnings sit above the strands: UV flashes and meteorites, earlier with a Detector */
@@ -1091,13 +1096,13 @@ function draw(t){
     if (e.kind === 'ripple'){
       /* two thin rings spreading out on the water in the letter's colour, the second a beat behind */
       for (let j = 0; j < 2; j++){ const u = k * 1.25 - j * 0.25; if (u <= 0 || u >= 1) continue;
-        tx.globalAlpha = (1 - u) * (1 - u) * 0.85; tx.lineWidth = 1.6 * (1 - u) + 0.6; tx.strokeStyle = T[e.col] || T.ink;
+        tx.globalAlpha = (1 - u) * (1 - u) * 0.85; tx.lineWidth = LW; tx.strokeStyle = T[e.col] || T.ink;
         tx.beginPath(); tx.arc(e.x, e.y, e.r * (0.25 + 0.75 * Math.sqrt(u)), 0, TAU); tx.stroke(); }
       tx.globalAlpha = 1; continue;
     }
     tx.globalAlpha = (1 - k) * (e.flash ? 0.55 : 0.8);
     tx.beginPath(); tx.arc(e.x, e.y, e.flash ? e.r : e.r * (0.3 + k), 0, TAU);
-    if (e.flash){ tx.fillStyle = T[e.col]; tx.fill(); } else { tx.lineWidth = 3; tx.strokeStyle = T[e.col] || T.stain; tx.stroke(); }
+    if (e.flash){ tx.fillStyle = T[e.col]; tx.fill(); } else { tx.lineWidth = LW; tx.strokeStyle = T[e.col] || T.stain; tx.stroke(); }
     tx.globalAlpha = 1;
   }
   tx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1116,7 +1121,7 @@ function draw(t){
   const mv = MAP.miniView(), mw = cw < 520 ? 110 : 170, k = mw / mv.w, mhh = mv.h * k, mx = cw - mw - 10, my = ch - mhh - 10 - (cw < 520 ? 50 : 0);
   const MX = X => mx + (X - mv.x) * k, MY = Y => my + (Y - mv.y) * k;
   tx.globalAlpha = 0.95; MAP.drawMinimap(tx, mx, my, mw); tx.globalAlpha = 1;
-  tx.lineWidth = 1; tx.strokeStyle = T.line; tx.strokeRect(mx, my, mw, mhh);
+  tx.lineWidth = LINE; tx.strokeStyle = T.line; tx.strokeRect(mx, my, mw, mhh);
   for (const f of L.frags){ tx.fillStyle = T.muted; tx.fillRect(MX(f.s.head.x) - 1.5, MY(f.s.head.y) - 1.5, 3, 3); }
   for (const p of L.players){ const px = p === me || p.mx == null ? p.s.head.x : p.mx, py = p === me || p.my == null ? p.s.head.y : p.my; if (!p.alive && p.mx == null) continue; tx.fillStyle = T[p.col]; tx.beginPath(); tx.arc(MX(px), MY(py), p === fp ? 4.5 : p === me ? 4 : 2.8, 0, TAU); tx.fill(); if (p === fp && fp !== me){ tx.lineWidth = 1.5; tx.strokeStyle = T.ink; tx.stroke(); } }
   tx.save(); tx.beginPath(); tx.rect(mx, my, mw, mhh); tx.clip();
@@ -1341,7 +1346,7 @@ function drawScaleBar(x, y){
 function drawStick(){
   if (!stick) return;
   const dx = stick.x - stick.ox, dy = stick.y - stick.oy, len = Math.hypot(dx, dy), k = len > STICK_MAX ? STICK_MAX / len : 1;
-  tx.globalAlpha = 0.28; tx.lineWidth = 2; tx.strokeStyle = T.ink;
+  tx.globalAlpha = 0.28; tx.lineWidth = LINE; tx.strokeStyle = T.ink;
   tx.beginPath(); tx.arc(stick.ox, stick.oy, STICK_MAX, 0, TAU); tx.stroke();
   tx.globalAlpha = 0.4; tx.fillStyle = T.ink;
   tx.beginPath(); tx.arc(stick.ox + dx * k, stick.oy + dy * k, 18, 0, TAU); tx.fill();
