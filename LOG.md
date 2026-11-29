@@ -267,3 +267,45 @@ Open PRs at start: #1, #2 and #3 (the stale chain). No review comments from Moss
 - **The Joiner share swings 58–62% between near-identical branches.** The segment part is noisier than it looked. Consider the Detector's price (13 letters, the priciest core) before tuning more Joiner numbers.
 - **The Self-cutter still needs a job** (a design call for Moss; see run 6).
 - Merge commits made by the loop don't carry the attribution trailer. Use `git merge -m` with the trailer next time.
+
+## 2026-11-29 — run 8 (scheduled)
+
+**Baseline (main @ 79e9957, world 0.7, seeds 1000–1079).** Main hasn't changed since run 7, and both the baseline and #7's branch replayed run 7's numbers exactly.
+
+| | main | #7 (parent) |
+|---|---|---|
+| Balance index | 76.4 (traits 0.31, homes 0.08, segments 0.28, one-use 0.38) | 83.4 (0.35, 0.15, 0.23, 0.07) |
+| Winner / median score | 20.5 / 11.1 | 20.1 / 11.2 |
+| Core shares (Joiner, Cleaver, Membrane, Detector) | 63, 45, 52, 48% | 62, 48, 51, 50% |
+
+Open evolve PRs at start: #1, #2, #3 (superseded by #7, if #7 merges) and #7. That's 4, so this run could open at most one. No review comments from Moss on any of them.
+
+What stood out on #7's branch:
+
+- The segment part is now Joiner (62%) against Cleaver (48%), the lowest share. Joiner is the first segment for 28% of bots, and holders average 1.5 Joiners.
+- Spawned fragments never carry a Joiner, so Joiners are built on purpose: they're the cheapest new kind (7 letters, 3 points).
+- Aggression is last (6.1), curiosity and patience lead (5.1–5.3).
+
+**Ideas tried** (all stacked on #7's branch, `evolve/2026-11-29-membrane-steadies`)
+
+1. **Hunters skip damaged structures that a Membrane shields** (`bots.js` `preyValue`). A bot valued a damaged structure as a sure cut (+2.2), but a working Membrane beside it takes that hit instead (`sim.js` `strike`). Now a damaged structure counts only if no full-strength Membrane is next to it. This is a bot fix, aimed at aggression's wasted hunts. Result: **no clear change** against #7, +0.9 (−1.9 to 4.1). Against main: +7.9 (2.1 to 13.4).
+   - Aggression went 6.1 → 6.0 (wins 8 → 11%), caution 5.9 → 5.7, and patience became the leader (5.0). Traits 0.35 → 0.33, homes 0.15 → 0.19.
+   - Not pushed on its own; it's in idea 3's branch.
+2. **A Cleaver is no reason to want a Joiner** (`segments.js` Joiner `plan`: the `+0.5 × aggression` term for holding a Cleaver is removed). Cut pieces break up within seconds, and run 6 found that cutters never took them. Result: **no clear change** against #7, +0.6 (−2.1 to 3.0). Against main: +7.6 (1.8 to 12.6).
+   - The Joiner share barely moved (62 → 61.5%), and Joiner as the first segment stayed at 28%. Traits 0.35 → 0.29, but homes 0.15 → 0.23. Ties for first 11 → 15%.
+3. **1 and 2 together.** Result: **no clear change** against #7, +1.8 (−1.6 to 5.3). Against main: **+8.8 (3.1 to 14.3)**, the best index yet (85.2). **Not opened**: the gain over #7 isn't measurable, and a fifth open evolve PR would block later runs until Moss reviews. Branch `evolve/2026-11-29-hunt-and-joiner` was pushed (fingerprint re-recorded, `npm test` passes).
+   - Segments 0.23 → 0.19: Cleaver 48 → 50%, Membrane 51 → 54%, Joiner 62 → 61%. One-use stays at 0.07, traits 0.32, homes 0.18.
+   - Winner / median 20.1 / 11.4. Ties for first 13%. No deaths, no stuck time.
+   - If #7 merges, a later run could retest this against the new main. It might clear the rule on its own there, but expect it to be a near miss.
+
+**Notes**
+
+- Each 80-round run took about 8 minutes alone and about 10 minutes with two side by side.
+- The rule for stacks ("better than main, not worse than the parent") lets through any stack on a strong parent, even one that adds nothing. This run, like run 6, held back stacks whose gain over the parent couldn't be measured. Moss may want to make that explicit in PROGRAM.md.
+
+**New ideas for later runs**
+
+- **The Joiner is cheap, and that's why it wins.** Bot tastes barely move it: three runs of taste tweaks moved it by 1–5 points. The real lever is its 7-letter recipe, which is hard-coded in `rna-strand.js` (the 7-letter windows in `parseRecipes`). The Repairer and Self-cutter share that window. A longer Joiner would be a coordinated engine change, and it needs `test/mutations.mjs` to keep passing.
+- **Lift the Cleaver instead** (now the lowest share, 48–50%). Its `plan` ignores grudge, though grudge is in its `likedBy`. Run 7 found that helping cutters directly costs caution, so pair a Cleaver change with something for caution.
+- The lagoon home is lowest on every branch this run (9.6–9.9 against 10.4–10.9 for the others).
+- The Self-cutter is still at 2% (a design call; see run 6).
