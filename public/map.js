@@ -150,7 +150,7 @@ function setWorldLook(o){
   const key = L => JSON.stringify([L.colours || {}, L.coloursLow || {}, L.hueShift || 0]), recol = key(Object.assign({}, LOOK_BASE, o || {})) !== key(look);
   look = Object.assign({}, LOOK_BASE, o || {});
   if (recol && surf) surf.recolour(look.colours, lowsOf(look));
-  mini.dirty = true; over.dirty = true; clearChunks();
+  mini.dirty = true; over.dirty = true; far.dirty = true; far.job = null; clearChunks();
 }
 const PLACE_NAME = {lagoon:'TIDE-POOL LAGOON', flats:'HIGHLANDS', island:'VOLCANIC ISLAND', chimneys:'WHITE CHIMNEYS', ice:'ICE VEINS', ridge:'OCEAN RIDGE'};
 const MEND_E = 0.62;   /* the generated world's ice mends at this elevation and above (the top two swimmable bands) */
@@ -465,7 +465,7 @@ function storeChunk(key, c){
   while ((chunkBytes > CHUNK_BYTES || chunks.size > 64) && chunks.size > 1){ const k = chunks.keys().next().value; chunkBytes -= chunks.get(k).__b || 0; chunks.delete(k); }
 }
 function clearChunks(){ chunks.clear(); jobs.clear(); chunkBytes = 0; }
-function dirty(cx, cy){ const k = Math.floor(cx / CH) + ',' + Math.floor(cy / CH), c = chunks.get(k); if (c){ chunkBytes -= c.__b || 0; chunks.delete(k); } jobs.delete(k); mini.dirty = true; over.dirty = true; }
+function dirty(cx, cy){ const k = Math.floor(cx / CH) + ',' + Math.floor(cy / CH), c = chunks.get(k); if (c){ chunkBytes -= c.__b || 0; chunks.delete(k); } jobs.delete(k); mini.dirty = true; over.dirty = true; far.dirty = true; far.job = null; }
 const hash = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 /* the microscope look (lens.js) can draw the ground out of focus: each chunk is blurred once, when it is made.
    It is drawn with a margin first, so neighbouring chunks blur into each other without seams */
@@ -858,32 +858,44 @@ let label = (g, t, x, y) => { g.font = '800 42px system-ui, sans-serif'; g.textA
 const mini = {c:null, dirty:true, R:1};
 /* the whole-map view (spectating): the minimap's look at three pixels a cell, built when first asked for */
 const over = {c:null, dirty:true, R:3};
-function buildMinimap(M = mini){
+/* the whole-map view's own, finer copy (six pixels a cell), built the first time that view is opened */
+const far = {c:null, dirty:true, R:6, full:true, slow:true};
+/* returns true once built. A slow one (the whole-map view's) samples a few rows per call within ms, so it never freezes
+   a frame; the caller shows the coarser picture until it is done */
+function buildMinimap(M = mini, ms = Infinity){
   const R = world ? M.R : 1, PW = GW * R, PH = GH * R;
-  const c = M.c || document.createElement('canvas'); c.width = PW; c.height = PH;
-  const g = c.getContext && c.getContext('2d'); if (!g){ M.dirty = false; return; }   /* no canvas (a server room): nothing to draw */
-  const img = g.createImageData(PW, PH);
+  if (!world || !M.slow){ M.job = null; }
+  const c = M.c && !M.job ? M.c : (M.job ? M.job.c : document.createElement('canvas'));
+  if (!M.job){ c.width = PW; c.height = PH; }
+  const g = c.getContext && c.getContext('2d'); if (!g){ M.dirty = false; return true; }   /* no canvas (a server room): nothing to draw */
   if (world){
     /* the world's own look (fill, outlines, walls, colours), with half the bands: wall, shallows (1-2), middle (3-4),
        deep (5-6) and black. At one pixel per 50 px cell the full seven bands are a blur of rings; four read at a glance */
+    /* the whole-map view's copy (full) keeps all seven bands, like the big map */
     const WG = window.WorldGen, T = WG.T, BR = WG.BRIGHT, Lk = look, col = [0, 0, 0], [d0, d1, d2] = Lk.deep;
-    const CUT = [T[0], T[2], T[4], T[6]], REP = [0, 1.5, 3.5, 5.5];
+    const CUT = M.full ? T.slice(0, 7) : [T[0], T[2], T[4], T[6]], REP = M.full ? [0, 1, 2, 3, 4, 5, 6] : [0, 1.5, 3.5, 5.5], NB = CUT.length;
     const brAt = r => { const k = Math.floor(r), f = r - k, v = BR[k] + (BR[Math.min(6, k + 1)] - BR[k]) * f; return Math.max(0, 1 - (1 - v) * Lk.depth); };
-    const band = new Uint8Array(PW * PH), cols = new Float32Array(PW * PH * 3), low = [0, 0, 0], hs = shifting(Lk);
-    for (let cy = 0; cy < PH; cy++) for (let cx = 0; cx < PW; cx++){
-      const x = (cx + 0.5) * CELL / R, y = (cy + 0.5) * CELL / R, e = surf.elev(x, y), n = cy * PW + cx;
-      let b = 0; while (b < 4 && e < CUT[b]) b++; band[n] = b;
-      /* with hue shifting, the colour part way down for this coarse band */
-      if (hs){ surf.colour2(x, y, col, low); const f = (6 - REP[Math.min(3, b)]) / 6; for (let k = 0; k < 3; k++) col[k] = low[k] + (col[k] - low[k]) * f; } else surf.colour(x, y, col);
-      cols[n * 3] = col[0]; cols[n * 3 + 1] = col[1]; cols[n * 3 + 2] = col[2];
+    const J = M.job || (M.job = {c, row:0, band:new Uint8Array(PW * PH), cols:new Float32Array(PW * PH * 3)});
+    const band = J.band, cols = J.cols, low = [0, 0, 0], hs = shifting(Lk), end = performance.now() + ms;
+    for (let cy = J.row; cy < PH; cy++){
+      if (cy > J.row && performance.now() > end){ J.row = cy; return false; }
+      for (let cx = 0; cx < PW; cx++){
+        const x = (cx + 0.5) * CELL / R, y = (cy + 0.5) * CELL / R, e = surf.elev(x, y), n = cy * PW + cx;
+        let b = 0; while (b < NB && e < CUT[b]) b++; band[n] = b;
+        /* with hue shifting, the colour part way down for this band */
+        if (hs){ surf.colour2(x, y, col, low); const f = (6 - REP[Math.min(NB - 1, b)]) / 6; for (let k = 0; k < 3; k++) col[k] = low[k] + (col[k] - low[k]) * f; } else surf.colour(x, y, col);
+        cols[n * 3] = col[0]; cols[n * 3 + 1] = col[1]; cols[n * 3 + 2] = col[2];
+      }
     }
+    M.job = null;
+    const img = g.createImageData(PW, PH);
     /* a little more fill than the big map, so the overview never goes all black; lines where the coarse band changes */
     const fill = Math.max(Lk.fill, 0.3), line = Math.max(Lk.line, Lk.fill < 0.5 ? 0.6 : 0);
     for (let cy = 0; cy < PH; cy++) for (let cx = 0; cx < PW; cx++){
       const n = cy * PW + cx, b = band[n], o = n * 4, cr = cols[n * 3], cg = cols[n * 3 + 1], cb = cols[n * 3 + 2];
       let r = d0, gg = d1, bb = d2;
-      if (b < 4){
-        const m = brAt(REP[b]) * 1.15;
+      if (b < NB){
+        const m = brAt(REP[b]) * (M.full ? 1 : 1.15);
         r = d0 + (cr * m - d0) * fill; gg = d1 + (cg * m - d1) * fill; bb = d2 + (cb * m - d2) * fill;
         if (b === 0 && Lk.wall > fill * m){ r = d0 + (cr * Lk.wall - d0); gg = d1 + (cg * Lk.wall - d1); bb = d2 + (cb * Lk.wall - d2); }
       }
@@ -898,15 +910,18 @@ function buildMinimap(M = mini){
       if (q.kind === 'pool'){ for (let y = q.y - q.r1; y <= q.y + q.r1; y += st) for (let x = q.x - q.r1; x <= q.x + q.r1; x += st) if (Math.hypot(x - q.x, y - q.y) <= q.r1) hot(x, y); continue; }
       for (let k = 1; k < q.pts.length; k++){ const A = q.pts[k - 1], B = q.pts[k], n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / st); for (let j = 0; j <= n; j++) hot(A.x + (B.x - A.x) * j / n, A.y + (B.y - A.y) * j / n); }
     }
-    g.putImageData(img, 0, 0); M.c = c; M.dirty = false; return;
+    g.putImageData(img, 0, 0); M.c = c; M.dirty = false; return true;
   }
+  const img = g.createImageData(PW, PH);
   const rgb = COL.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
   for (let i = 0; i < grid.length; i++){ const t = grid[i], mt = CELLS[t].mini ? K[CELLS[t].mini] : t, [r, gg, b] = rgb[mt], o = i * 4; img.data[o] = Math.min(255, r * 1.6 + 8); img.data[o + 1] = Math.min(255, gg * 1.6 + 8); img.data[o + 2] = Math.min(255, b * 1.6 + 10); img.data[o + 3] = 255; }
-  g.putImageData(img, 0, 0); M.c = c; M.dirty = false;
+  g.putImageData(img, 0, 0); M.c = c; M.dirty = false; return true;
 }
 /* the whole map as one picture, in map coordinates (the caller's transform places it), for the whole-map view */
-function drawOverview(g){
-  const M = world ? over : mini; if (M.dirty) buildMinimap(M);
+function drawOverview(g, fine){
+  let M = world ? (fine ? far : over) : mini;
+  if (M === far && far.dirty && !buildMinimap(far, 5)) M = over;   /* the fine copy is still being made: the coarse one meanwhile */
+  if (M.dirty) buildMinimap(M);
   if (!M.c) return;
   g.imageSmoothingEnabled = true; g.drawImage(M.c, 0, 0, GW * CELL, GH * CELL);
 }
@@ -986,7 +1001,7 @@ return {get W(){ return W; }, get H(){ return H; }, get world(){ return world; }
   setLabelDrawer:f => { label = f; },
   get lavas(){ return lavas; }, lavaAt, lavaNear, lowsOf, warm, setLow,
   get lobby(){ return lobby; }, get tide(){ return tide; }, get springs(){ return springs; }, get smokers(){ return smokers; }, get rafts(){ return rafts; }, get pools(){ return pools; },
-  get meteors(){ return meteors; }, get uvFlashes(){ return uvFlashes; }, get craters(){ return craters; }, get geysers(){ return geysers; }, get chunkCount(){ return chunks.size; }, get chunkMB(){ return chunkBytes / 1e6; }, setSoft, renderChunk};
+  get meteors(){ return meteors; }, get uvFlashes(){ return uvFlashes; }, get craters(){ return craters; }, get geysers(){ return geysers; }, get chunkCount(){ return chunks.size; }, get chunkMB(){ return chunkBytes / 1e6; },  setSoft, renderChunk};
 };
 window.SoupMap = makeSoupMap();
 window.SoupMap.create = makeSoupMap;

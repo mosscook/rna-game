@@ -69,6 +69,12 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .watch .who b{font:700 var(--fs-lg)/1.2 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .watch .who small{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .watch .btn{height:var(--ctl-sm)}
+/* the watch mode menu (Follow / Tour / Leader): a native select dressed as a button, with a small caret */
+.watch select.btn{appearance:none;-webkit-appearance:none;padding:0 22px 0 10px;cursor:pointer;font:inherit;font-weight:600;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 12px) 55%,calc(100% - 8px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+.watch select.btn option{color:var(--ink);background:var(--surface)}
+.watch .play{margin-left:2px}
 
 /* ---------- start and end screens ---------- */
 /* the start screen's logo: RNA written by three live strands, GAME in plain type beneath */

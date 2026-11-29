@@ -48,9 +48,11 @@
     <button class="btn sm" type="button" id="wPrev" aria-label="Previous strand" title="Previous (←)">&#9664;</button>
     <span class="who" aria-live="polite"><b id="wName"></b><small id="wNote"></small></span>
     <button class="btn sm" type="button" id="wNext" aria-label="Next strand" title="Next (→)">&#9654;</button>
-    <button class="btn" type="button" id="wTour" aria-pressed="false" title="Move to the next strand every 15 seconds">Tour</button>
+    <select class="btn" id="wMode" aria-label="Who to follow" title="Follow: stay on this strand. Tour: the next one every 15 seconds. Leader: whoever is in 1st place">
+      <option value="follow">Follow</option><option value="tour">Tour</option><option value="leader">Leader</option></select>
     <button class="btn sm" type="button" id="wMap" aria-pressed="false" aria-label="Whole map" title="Whole map (G)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
     <button class="btn sm" type="button" id="wStop" aria-label="Stop watching" title="Back to your strand (V)">&times;</button>
+    <button class="btn go play" type="button" id="wPlay" hidden title="Join the round with a new strand">Play</button>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
   <div class="overlay" id="overlay"><div class="logo" id="logo" hidden aria-label="RNA game"><svg id="logoSvg" viewBox="-24 -26 348 176" aria-hidden="true"></svg><div class="logoWord" aria-hidden="true">GAME</div></div><div class="sheet" id="sheet"></div></div>
@@ -159,7 +161,7 @@ const working = p => world.working(p), has = (p, fn) => world.has(p, fn), comple
 const L = {get players(){ return world.players; }, get nucs(){ return world.nucs; }, get frags(){ return world.frags; }};
 
 /* ---------- spectating: the camera follows another strand; your own waits where it is ---------- */
-let watchId = null, tour = false, tourT = 0, watchOnly = false, fullMap = false;
+let watchId = null, tour = false, tourT = 0, watchOnly = false, fullMap = false, leader = false, leaderT = 0;
 /* whose view the screen shows: the strand being watched, or yours */
 const focusP = () => (watchId != null && L.players.find(p => p.id === watchId)) || me;
 const others = () => L.players.filter(p => p !== me && (!net || net.inRoster(p.id))).sort((a, b) => a.id - b.id);
@@ -183,7 +185,9 @@ function cycle(d){
   watch(list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length]);
 }
 function stopWatching(){ if (watchOnly) return; tour = false; $('wTour').setAttribute('aria-pressed', 'false'); watch(null); }
-function setTour(on){ tour = on; tourT = 0; $('wTour').setAttribute('aria-pressed', on); }
+/* who the camera follows while spectating: this strand (follow), the next every 15 s (tour), or 1st place (leader) */
+function setWatchMode(m){ tour = m === 'tour'; leader = m === 'leader'; tourT = 0; leaderT = 1; $('wMode').value = tour ? 'tour' : leader ? 'leader' : 'follow'; }
+function setTour(on){ setWatchMode(on ? 'tour' : 'follow'); }
 /* the whole-map view, while spectating: the camera pulls back to show the entire map (in a room, the server then sends
    this tab every strand, not just those near the one followed) */
 const watching = () => watchOnly || watchId != null;
@@ -497,6 +501,7 @@ const logo = (() => {
    Five steps, each finished by doing it: swim, pick a recipe, collect its letters, fold, cut. The pool starts empty so
    stray letters do not get in the way of the first recipe; once the recipe is picked, letters fill in and the next one
    needed is always kept within reach. Then a card with the rules the lesson did not show. */
+const SPECTATE = new URLSearchParams(location.search).has('spectate');
 const LEARN_ROOM = (() => { const q = new URLSearchParams(location.search); return q.has('learn') ? (q.get('learn') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) : null; })();
 let lesson = null;   /* {i, moved, last, target, supplyT} while the lesson runs */
 const touchy = () => touchMode || matchMedia('(pointer: coarse)').matches;
@@ -620,6 +625,7 @@ $('coachSkip').addEventListener('click', () => { if (LEARN_ROOM) location.href =
 function watchRoom(){
   watchOnly = true; setTour(true);
   for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec', 'wStop']) $(id).hidden = true;
+  $('wPlay').hidden = false;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   net.connect(`${proto}//${location.host}/ws/${ROOM}`, null, {watch:true});
 }
@@ -661,7 +667,18 @@ function showJoin(){
 function joinRoom(){
   try { localStorage.setItem('soup.codon', codon); } catch(e){}
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  net.connect(`${proto}//${location.host}/ws/${ROOM}`, codon);
+  net.connect(`${proto}//${location.host}/ws/${ROOM}`, codon, {watch:false});
+}
+/* Play, on a spectating tab: in a room the watch-only connection closes and the codon picker opens (you join the round
+   as a new strand, with just a Mover); in single player it is back to your own strand */
+function playFromWatching(){
+  if (!net || !watchOnly){ stopWatching(); return; }
+  net.close(); watchOnly = false; fullMap = false; $('wMap').setAttribute('aria-pressed', 'false');
+  setWatchMode('follow'); watch(null);
+  for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec', 'wStop']) $(id).hidden = false;
+  $('wPlay').hidden = true;
+  if (SPECTATE){ const q = new URLSearchParams(location.search); q.delete('spectate'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
+  showJoin();
 }
 
 /* ---------- drawing: the environment on the bottom canvas, names and effects on the top one ---------- */
@@ -899,9 +916,29 @@ function drawIceMending(t){
   }
   tx.restore();
 }
+/* the whole-map view frames every strand in play rather than the whole map: the box around all the heads, with margin,
+   no closer than a little under normal zoom and no further out than the whole map. The camera eases toward it over a
+   second or two, zoom included, so strands crossing the map move the view gently rather than jerking it */
+let smart = null;
+function smartView(t, normal){
+  const fitAll = Math.min(cw / W, ch / H) * 0.94;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of L.players){ if (!p.alive || (net && !net.inRoster(p.id))) continue; const h = p.s.head; x0 = Math.min(x0, h.x); y0 = Math.min(y0, h.y); x1 = Math.max(x1, h.x); y1 = Math.max(y1, h.y); }
+  let ts, tx0, ty0;
+  if (x1 < x0){ ts = fitAll; tx0 = W / 2; ty0 = H / 2; }
+  else { const pad = 520, bw = Math.max(x1 - x0 + 2 * pad, 1600), bh = Math.max(y1 - y0 + 2 * pad, 1000); ts = clamp(Math.min(cw / bw, ch / bh), fitAll, normal * 0.85); tx0 = (x0 + x1) / 2; ty0 = (y0 + y1) / 2; }
+  if (!smart) smart = {s:scale || normal, x:camX + cw / (scale || normal) / 2, y:camY + ch / (scale || normal) / 2, t};
+  const k = 1 - Math.exp(-Math.min(0.1, Math.max(0, t - smart.t)) / 1.3); smart.t = t;
+  smart.s = Math.exp(Math.log(smart.s) + (Math.log(ts) - Math.log(smart.s)) * k);
+  smart.x += (tx0 - smart.x) * k; smart.y += (ty0 - smart.y) * k;
+  return smart;
+}
+/* below this zoom the whole-map view draws the overview picture: the detailed chunks would not fit in their cache */
+const CHUNK_ZOOM = 0.62;
 function draw(t){
-  const whole = fullMap && watching();
-  scale = whole ? Math.min(cw / W, ch / H) * 0.94 : clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
+  const whole = fullMap && watching(), normal = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
+  if (!whole) smart = null;
+  scale = whole ? smartView(t, normal).s : normal;
   const fp = focusP(), vw = cw / scale, vh = ch / scale, mh = fp.s.head;
   /* the camera glides after a point between the head and the middle of the body, like the specimen's */
   const nn = fp.s.nodes; let bx = mh.x, by = mh.y;
@@ -914,13 +951,14 @@ function draw(t){
     else { MAP.warm(bx, by, 10, 1); if (MAP.ready(bx, by, 1) || performance.now() > camHold.until){ camHold = null; ce = 1; camDip = 1; } else ce = 0; }
   }
   camX += (gx - camX) * ce; camY += (gy - camY) * ce;
+  if (whole){ camX = smart.x - vw / 2; camY = smart.y - vh / 2; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#020306'; ctx.fillRect(0, 0, cw, ch);
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);
   const seen = (x, y, pad) => x > camX - pad && x < camX + vw + pad && y > camY - pad && y < camY + vh + pad;
   /* the ground: cached chunks in view only, then the tide, currents, smokers, geysers, craters and rafts */
   /* the whole map: one overview picture (the minimap's look, finer) rather than every detailed chunk at once */
-  if (whole) MAP.drawOverview(ctx); else MAP.drawBase(ctx, camX, camY, vw, vh, t);
+  if (whole && scale < CHUNK_ZOOM) MAP.drawOverview(ctx, true); else MAP.drawBase(ctx, camX, camY, vw, vh, t);
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
   drawEdgeFade(ctx, lookVal('edgeFade'), vw, vh);
   if (devBiomes) drawBiomes(ctx, vw, vh);
@@ -1529,7 +1567,8 @@ $('bStart').addEventListener('click', () => { if (net && net.isHost) net.start()
 $('bWatch').addEventListener('click', () => { if (watchId == null) cycle(1); else stopWatching(); });
 $('wPrev').addEventListener('click', () => { setTour(false); cycle(-1); });
 $('wNext').addEventListener('click', () => { setTour(false); cycle(1); });
-$('wTour').addEventListener('click', () => setTour(!tour));
+$('wMode').addEventListener('change', e => setWatchMode(e.target.value));
+$('wPlay').addEventListener('click', playFromWatching);
 $('wMap').addEventListener('click', () => setFullMap(!fullMap));
 $('wStop').addEventListener('click', stopWatching);
 $('trk').addEventListener('click', () => openPanel(true));
@@ -1580,6 +1619,8 @@ function start(){
   if (net) $('bPause').hidden = true;   /* a shared room cannot pause */
   reset(); resize();
   if (LEARN_ROOM != null && !net) startLesson();
+  /* ?spectate: a projector link. A room opens straight into watch-only; single player watches the bots on a tour */
+  else if (SPECTATE){ if (net) watchRoom(); else { begin(); cycle(1); setTour(true); } }
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
   let last = performance.now(), fpsT = 0, fpsN = 0, acc = 0;
@@ -1603,6 +1644,8 @@ function start(){
     if (watchOnly && watchId == null && others().length) watch(others()[0]);
     /* the tour moves on every 15 seconds */
     if (tour && watchId != null){ tourT += dt; if (tourT > 15) cycle(1); }
+    /* leader: check 1st place once a second, and move to it when it changes */
+    if (leader && watching()){ leaderT += dt; if (leaderT > 1){ leaderT = 0; const top = world.standings().map(r => r.p).find(p => p !== me && p.alive); if (top && top.id !== watchId) watch(top); } }
     if (me || watchOnly){
       /* a watch-only tab with nobody to follow yet (an empty lobby) still keeps its clock and buttons up to date */
       if (uiDirty){ uiDirty = false; renderUI(); }
