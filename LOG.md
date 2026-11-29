@@ -222,3 +222,48 @@ Open PRs at start: #1, #2 and #3 (the chain), plus #5 (sound, not an evolve PR).
 - Grabbing cut pieces only helps cutters if the victim can't easily take its piece back. Two options: the victim's own tail can't retake it for the first second, or the piece drifts toward the cutter. That's a rule change in `sim.js`, not a bot change.
 - Ice home: ice-home bots wander "home" to slow brine (speed 0.5) when they need any letter. Check how much of their time goes there before blaming caution alone.
 - Every 80-round run took about 9 minutes alone and about 14 minutes with two side by side.
+
+## 2026-11-29 — run 7 (scheduled)
+
+**Baseline (main @ 79e9957, world 0.7, seeds 1000–1079).** Main changed gameplay since run 6. Bots now spare strands with fewer than two segments. A joined fragment goes in behind the last folded segment, and the taker's loose letters stay at the end. Meteorites aim at human players only. Sound, interface and rooms changes don't affect the sim.
+
+| | world 0.7, 80 rounds |
+|---|---|
+| Balance index | 76.4 (traits 0.31, homes 0.08, segments 0.28, one-use 0.38) |
+| Winner / median score | 20.5 / 11.1 |
+| Core shares (Joiner, Cleaver, Membrane, Detector) | 63, 45, 52, 48% |
+| Repairer / Self-cutter used by | 18% / 0.1% |
+| Ties for first | 11% |
+
+What stood out:
+
+- Greed (rank 4.9) and opportunism (5.2, 17% wins) lead. Aggression, caution and curiosity are tied last at 5.8. Caution wins 5%.
+- The Self-cutter is still dead (0.1%).
+- Homes are low again (0.08). Ice-home bots average 9.9 and lagoon-home bots 10.6.
+
+Open PRs at start: #1, #2 and #3 (the stale chain). No review comments from Moss.
+
+**Ideas tried**
+
+1. **The chain on today's main, plus a working Membrane that steadies cautious bots** (`bots.js` flee score: the `1.6 × caution` term is ×0.4 with a working shield). This stacks on run 6's `chain-on-new-main`, with main merged in. Result: **better**. PR: https://github.com/mosscook/rna-game/pull/7 (against main; it supersedes #1–#3).
+   - The parent (chain + main merge, branch `evolve/2026-11-29-chain-on-main`, not pushed separately) against main: **+7.9 (2.3 to 13.6)**. It now clears the rule on its own, unlike run 6's +6.0 on the older main. One-use 0.38 → 0.09, segments 0.28 → 0.19 (Joiner 58%), traits 0.31 → 0.37 (caution 6.0, opportunism 5.2 → 5.8).
+   - The stack against main: +7.0 (1.2 to 12.0). Against the parent: −1.0 (−5.4 to 3.4), not worse but no measurable gain.
+   - Caution against the parent: wins 6 → 9%, score 9.0 → 9.7, rank 6.0 → 5.9. The Joiner share went back up to 62%, probably noise.
+   - Scores: winner 20.1, median 11.2, ties 11%. The PR says how to drop the Membrane commit if Moss wants only the chain.
+2. **Cleaver rests 7 s after a cut instead of 10** (`segments.js`). Result: **no clear change**, −1.6 (−6.4 to 3.7). Not opened, not pushed.
+   - Aggression rose from 5.8 to 5.4 (16% wins). Caution fell to 6.2 (3% wins, 0.7 cuts taken). Traits got worse (0.31 → 0.44).
+   - The Cleaver share was unchanged at 45%. Bots don't value a shorter rest when they plan.
+   - Lesson: helping cutters directly comes at the cautious bots' expense.
+
+**Notes**
+
+- Runs took about 7 minutes alone and about 10 minutes with two side by side.
+- `evolve-out/base-world.json` for main @ 79e9957 is reusable while the fingerprint matches.
+- If #7 merges, the one-use part is near its ceiling (Repairer 26%). Further gains have to come from traits, homes and segments.
+
+**New ideas for later runs**
+
+- **Traits are now the biggest loss** on #7's branch (0.35–0.37). Aggression is last (6.1) and curiosity first (5.0–5.1). A small aggression lever that doesn't cost caution: Cleaver bots stop hunting a prey that has a Membrane next to the target structure (wasted strikes).
+- **The Joiner share swings 58–62% between near-identical branches.** The segment part is noisier than it looked. Consider the Detector's price (13 letters, the priciest core) before tuning more Joiner numbers.
+- **The Self-cutter still needs a job** (a design call for Moss; see run 6).
+- Merge commits made by the loop don't carry the attribution trailer. Use `git merge -m` with the trailer next time.
