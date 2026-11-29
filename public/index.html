@@ -214,6 +214,7 @@ function renderWatch(){
 
 function reset(){
   if (watchId != null && !watchOnly) stopWatching();   /* a new round starts on your own strand */
+  pinned = 'Cleaver';   /* a round starts with the Cleaver picked, the first recipe in the list */
   if (net){ showStart(); return; }
   if (!me) me = sim.addHuman('You', 'stain');
   sim.reset(null, {world:terrainOpt()});
@@ -1109,7 +1110,7 @@ function draw(t){
 }
 
 /* ---------- interface ---------- */
-let pinned = null;
+let pinned = 'Cleaver';
 /* the recipe the tail is closest to finishing, or the one you tapped */
 /* progress allows one wrong letter (it would fold into a weaker, or luckier, segment); a mistake counts against a recipe
    when choosing which one you are following */
@@ -1141,16 +1142,34 @@ function slotsHtml(fn, pr){
   const L = recipeLen(fn), core = RECIPES[fn].length; let h = '';
   for (let i = 0; i < L; i++){
     const gap = i === 2 || i === 2 + core ? ' gap' : '';
-    if (i < pr.k){ h += `<span class="sl done b${pr.t[i]}${gap}${i === pr.miss ? ' miss' : ''}"${i === pr.miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${pr.t[i]}</span>`; continue; }
+    const end = i < 2 || i >= L - 2 ? ' any' : '';   /* the stem's ends take any letter: white */
+    if (i < pr.k){ h += `<span class="sl done b${pr.t[i]}${end}${gap}${i === pr.miss ? ' miss' : ''}"${i === pr.miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${pr.t[i]}</span>`; continue; }
     const need = RS.recipeNeed(pr.t, fn, i), nx = i === pr.k ? ' next' : '';
-    h += need ? `<span class="sl b${need}${nx}${gap}">${need}</span>` : `<span class="sl any${nx}${gap}">${i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′'}</span>`;
+    h += need ? `<span class="sl b${need}${end}${nx}${gap}">${need}</span>` : `<span class="sl any${nx}${gap}">${i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′'}</span>`;
   }
   return h;
 }
+/* the recipe list: Cleaver first, Mover below Membrane; each with an icon of its shape, a short line, and its letters
+   drawn like the letters on the map */
+const LIST_ORDER = ['Cleaver', 'Membrane', 'Mover', 'Detector', 'Joiner', 'Repairer', 'Self-cutter'];
+const SHORT = {Cleaver:'Spikes that damage rivals, then cut damaged parts off.', Membrane:'Takes hits for its neighbours. Stack them.',
+  Mover:'Swim faster and turn tighter.', Detector:'Early warnings, and points to fragments.', Joiner:'At your tail end: back into a fragment to join it.',
+  Repairer:'One use: mends damage and clears junk.', 'Self-cutter':'One use: cuts the segment ahead back into letters.'};
+const ICON_PATH = {
+  Cleaver:'<path d="M3 15h14"/><path d="M6 15l2-9 2 9M11 15l2.5-11 2.5 11"/>',
+  Membrane:'<path d="M2 10h16"/><ellipse cx="10" cy="10" rx="6.5" ry="4.5"/>',
+  Mover:'<path d="M2 10h16"/><path d="M10 10c-1-4 1-7 4-7M10 10c1 4-1 7-4 7"/>',
+  Detector:'<path d="M2 10h16"/><circle cx="10" cy="10" r="5.5"/>',
+  Joiner:'<path d="M2 10h7"/><path d="M9 10l7-5M9 10l7 5"/>',
+  Repairer:'<path d="M2 10h16"/><circle cx="7" cy="6" r="1.6"/><circle cx="13" cy="6" r="1.6"/><path d="M10 13v4M8 15h4"/>',
+  'Self-cutter':'<path d="M2 10h16"/><circle cx="12" cy="10" r="3.5"/><path d="M6 6l2 8"/>'};
+const icon = fn => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON_PATH[fn] || '<circle cx="10" cy="10" r="5"/>'}</svg>`;
 function buildList(){
-  $('recipes').innerHTML = FNS.map(f => `<li><button type="button" class="rec" data-f="${f.fn}" aria-pressed="false">`
-    + `<span class="hd"><span class="nm">${f.fn} <span class="key">${recipeLen(f.fn)}</span></span><span class="slots" id="sl-${f.fn.replace(/\W/g, '')}"></span></span>`
-    + `<span class="does">${f.does}</span></button></li>`).join('');
+  const list = LIST_ORDER.map(n => FNS.find(f => f.fn === n)).filter(Boolean).concat(FNS.filter(f => !LIST_ORDER.includes(f.fn)));
+  $('recipes').innerHTML = list.map(f => `<li><button type="button" class="rec" data-f="${f.fn}" aria-pressed="false" title="${f.does.replace(/"/g, '&quot;')}">`
+    + `<span class="hd"><span class="nm">${icon(f.fn)}${f.fn}</span><span class="key">${recipeLen(f.fn)} letters</span></span>`
+    + `<span class="slots" id="sl-${f.fn.replace(/\W/g, '')}"></span>`
+    + `<span class="does">${SHORT[f.fn] || f.does}</span></button></li>`).join('');
   $('recipes').addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return;
     pinned = pinned === b.dataset.f ? null : b.dataset.f; uiDirty = true;
