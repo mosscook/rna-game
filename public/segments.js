@@ -79,8 +79,7 @@ const LIST = [
    shield:true, saltBreaks:0.25,
    tune:[['saltBreaks', 'Chance a drying salt pool damages it (each ½ s)', 0, 1, 0.01, '', 'game'],
      ['S.memDiam', 'Chamber width', 4, 20, 0.5, '', 'look'], ['S.memLength', 'Chamber length', 3, 16, 0.5, '', 'look'],
-     ['S.memSqueeze', 'Chamber squeeze', 0, 2, 0.05, '', 'look'], ['S.gooOpacity', 'Goo opacity (all goo)', 0, 1, 0.02, '', 'look'],
-     ['S.gooSize', 'Goo width (all goo)', 6, 50, 1, '', 'look']],
+     ['S.memSqueeze', 'Chamber squeeze', 0, 2, 0.05, '', 'look']],   /* goo opacity and width: ?dev → Strands */
    likedBy:['caution', 'patience', 'grudge'],
    plan(c){ c.want = 1.4 * c.tr.caution + 0.35 * c.rivalSpikes + 0.6 * c.m.fear + 0.08 * c.p.s.functions.length; if (c.n >= 2) c.want *= 0.4; }},
 
