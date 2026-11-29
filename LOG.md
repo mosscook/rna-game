@@ -290,9 +290,10 @@ What stood out on #7's branch:
 
 1. **Hunters skip damaged structures that a Membrane shields** (`bots.js` `preyValue`). A bot valued a damaged structure as a sure cut (+2.2), but a working Membrane beside it takes that hit instead (`sim.js` `strike`). Now a damaged structure counts only if no full-strength Membrane is next to it. This is a bot fix, aimed at aggression's wasted hunts. Result: **no clear change** against #7, +0.9 (−1.9 to 4.1). Against main: +7.9 (2.1 to 13.4).
    - Aggression went 6.1 → 6.0 (wins 8 → 11%), caution 5.9 → 5.7, and patience became the leader (5.0). Traits 0.35 → 0.33, homes 0.15 → 0.19.
-   - Not pushed on its own; it's in idea 3's branch.
+   - Branch `evolve/2026-11-29-hunt-reads-shields` was pushed.
 2. **A Cleaver is no reason to want a Joiner** (`segments.js` Joiner `plan`: the `+0.5 × aggression` term for holding a Cleaver is removed). Cut pieces break up within seconds, and run 6 found that cutters never took them. Result: **no clear change** against #7, +0.6 (−2.1 to 3.0). Against main: +7.6 (1.8 to 12.6).
    - The Joiner share barely moved (62 → 61.5%), and Joiner as the first segment stayed at 28%. Traits 0.35 → 0.29, but homes 0.15 → 0.23. Ties for first 11 → 15%.
+   - Branch `evolve/2026-11-29-joiner-not-for-cutters` was pushed.
 3. **1 and 2 together.** Result: **no clear change** against #7, +1.8 (−1.6 to 5.3). Against main: **+8.8 (3.1 to 14.3)**, the best index yet (85.2). **Not opened**: the gain over #7 isn't measurable, and a fifth open evolve PR would block later runs until Moss reviews. Branch `evolve/2026-11-29-hunt-and-joiner` was pushed (fingerprint re-recorded, `npm test` passes).
    - Segments 0.23 → 0.19: Cleaver 48 → 50%, Membrane 51 → 54%, Joiner 62 → 61%. One-use stays at 0.07, traits 0.32, homes 0.18.
    - Winner / median 20.1 / 11.4. Ties for first 13%. No deaths, no stuck time.
