@@ -288,8 +288,9 @@ function preyValue(p, info, o, d){
   if (o.s.segments.length < 2) return null;
   const fl = o.s.functions, tailN = o.s.tail.length, from = o.s.length - tailN;
   let node = null, v = 0;
-  /* a damaged function cuts in one more hit and leaves a fragment behind */
-  const dmg = fl.filter(f => f.damaged);
+  /* a damaged function cuts in one more hit and leaves a fragment behind, unless a working Membrane beside it takes
+     that hit instead (sim.js strike); a weak Membrane that may let it through still counts as open */
+  const dmg = fl.filter(f => { if (!f.damaged) return false; const sh = G.shieldFor(o, f); return !sh || sh.wall < 1; });
   if (dmg.length){ const f = dmg[dmg.length - 1]; v = 2.2 + (o.s.length - f.start) * 0.04; node = Math.round((f.start + f.end) / 2); }
   /* a long loose tail: knock the letters off and eat them */
   if (tailN >= 4 && tailN * 0.3 * (0.5 + tr.opportunism + tr.greed * 0.5) > v){ v = tailN * 0.3 * (0.5 + tr.opportunism + tr.greed * 0.5); node = from + Math.floor(tailN / 2); }
