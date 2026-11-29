@@ -94,7 +94,7 @@ const LIST = [
    likedBy:['caution', 'curiosity', 'patience', 'opportunism'],
    plan(c){ c.want = 0.9 * c.tr.caution + 0.4 * c.tr.curiosity + 0.8 * c.tr.opportunism; if (c.n) c.want *= 0.3; }},
 
-  {fn:'Joiner', core:'GGA', body:'jaws',
+  {fn:'Joiner', core:'GGAGA', body:'jaws',
    does:'While it is the very end of your strand, back your tail into a fragment to join it. It fuses around what it grabbed: +1.',
    tag:'Real science', sci:'The class I ligase, one of the first ribozymes evolved from random RNA, joins strands together.',
    reach:30, cooldown:4,
