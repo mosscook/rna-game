@@ -158,7 +158,7 @@ const net = ROOM && window.SoupNet ? window.SoupNet.create({RS, MAP, stage, vers
   dirty:() => { uiDirty = true; SFX.changed(); },
   fx:e => { fx.push(Object.assign({t:0}, e)); SFX.fx(e); },
   end:rows => showEnd(rows),
-  welcome:() => { me = net.me; uiDirty = true; camT = null; $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; },
+  welcome:() => { me = net.me; uiDirty = true; camT = null; $('overlay').hidden = true; if (watchOnly) $('watchBar').hidden = false; if (learnInRoom && !lesson && !watchOnly){ learnInRoom = false; startLesson(); } },
   status:text => { const el = $('netStatus'); if (el) el.textContent = text; else if (text) say(text); },
   host:() => renderLobby(),
   tint:(col, bot) => col === 'stain' ? null : {spine:T[col], goo:T[col]}}}) : null;
@@ -227,6 +227,7 @@ function step(dt){
     if (me && watchId == null) aim = aimAt();
     net.update(dt, aim);
     if (net.me && me !== net.me){ me = net.me; uiDirty = true; }
+    if (lesson && me && me.alive) lessonTick(dt);
   } else {
     if (sim.state === 'play'){ aimPlayer(); if (lesson && !paused) lessonTick(dt); }
     const t0 = performance.now();
@@ -424,11 +425,12 @@ function showStart(){
   if (net){
     $('sheet').innerHTML = `<h2>Room ${ROOM}</h2>
       <p>Everyone who opens <b>${location.host}/${ROOM}</b> plays in the same soup.</p>
-      ${modeButtons('Pick a codon name and join the room', 'No strand, not counted as a player. Good for a projector', 'About two minutes on your own, then back here to join')}
+      ${modeButtons('Pick a codon name and join the room', 'No strand, not counted as a player. Good for a projector', 'Join, and a few guided steps start right here in the room')}
       ${HOW}`;
     $('mPlay').addEventListener('click', showJoin);
     $('mWatch').addEventListener('click', watchRoom);
-    $('mLearn').addEventListener('click', () => { location.href = '/?learn=' + ROOM; });
+    /* Learn in a room: join, then the guided steps run in the room itself (the lobby, or the round if it has begun) */
+    $('mLearn').addEventListener('click', () => { learnInRoom = true; showJoin(); });
   } else {
     $('sheet').innerHTML = `<p>Before DNA and proteins, strands of RNA may have done everything. Grow the most complex strand in ten minutes.</p>
       ${modeButtons('A ten-minute round against nine bots', 'Watch the bots build, and see what they are thinking', 'About two minutes, one step at a time')}
@@ -511,12 +513,15 @@ const logo = (() => {
 const SPECTATE = new URLSearchParams(location.search).has('spectate');
 const LEARN_ROOM = (() => { const q = new URLSearchParams(location.search); return q.has('learn') ? (q.get('learn') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) : null; })();
 let lesson = null;   /* {i, moved, last, target, supplyT} while the lesson runs */
+let learnInRoom = false;   /* Learn was picked on a room's start screen: start the steps once joined */
+/* in a room there is no practice strand to cut (no cuts in the lobby), so the steps end at Fold */
+const lessonSteps = () => net ? LESSON.slice(0, 4) : LESSON;
 const touchy = () => touchMode || matchMedia('(pointer: coarse)').matches;
 const LESSON = [
   {title:'Swim', text:() => touchy() ? 'Put a finger down anywhere and drag the way you want to go. Drag further to swim faster.' : 'Point where you want to go. The arrow keys or WASD work too.',
     note:'Your strand already has one segment, a Mover, so it can swim.', done:L => L.moved > 600},
   {title:'Pick a recipe', text:() => `Every segment is folded from a recipe of letters. Open Recipes${touchy() ? '' : ' (R)'} and pick Cleaver.`,
-    note:'Letters are drifting in: A, U, G and C, the four bases of RNA.', enter:() => { sim.nucTarget = 45; }, done:() => pinned === 'Cleaver'},
+    note:'Letters are drifting in: A, U, G and C, the four bases of RNA.', enter:() => { if (!net) sim.nucTarget = 45; }, done:() => pinned === 'Cleaver'},
   {title:'Collect', text:() => 'Swim through the letters on the Cleaver card, in order. Your head picks them up. The next one you need is circled in the water.',
     note:'The first two can be any letters. The last two pair with them, A with U and G with C, closing the fold.', done:() => cleaverReady() || has(me, 'Cleaver')},
   {title:'Fold', text:() => `All ten letters. ${touchy() ? 'Tap Fold' : 'Press Space or Fold'} to fold them into a Cleaver.`,
@@ -525,7 +530,11 @@ const LESSON = [
     note:'The letters of what you cut land beside you.', enter:() => { pinned = null; addTarget(); }, done:() => me.stats.cuts > 0}];
 const cleaverReady = () => RS.parseRecipes(me.s.tail).some(g => g.fn === 'Cleaver');   /* read as a player's Fold reads it */
 function startLesson(){
-  if (net) return;
+  if (net){
+    /* in a room: the same steps on your own strand, wherever you are; nothing is reset */
+    lesson = {i:-1, moved:0, last:null, target:null, supplyT:0, net:true};
+    pinned = null; uiDirty = true; nextStep(); return;
+  }
   lesson = {i:-1, moved:0, last:null, target:null, supplyT:0};
   if (watchId != null) stopWatching();
   sim.setMinStrands(0);
@@ -539,6 +548,14 @@ function nextStep(){
   const L = lesson; L.i++;
   if (L.i > 0){ const h = me.s.head; fx.push({t:0, x:h.x, y:h.y, col:'stain', r:44, dur:0.6}); }
   for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint');
+  if (L.net && L.i >= lessonSteps().length){
+    /* in a room: a closing note on the coach card, then back to playing */
+    $('coachN').textContent = ''; $('coachT').textContent = "You're ready";
+    $('coachX').textContent = 'Each new kind of segment scores 3, a repeat 1. Cleaver spikes damage rivals, then cut what is damaged; others can cut you too. Recipes says what the rest do.';
+    $('coachNote').textContent = net.lobby ? 'Practise here until the host starts the game.' : ''; $('coachTip').hidden = true;
+    try { localStorage.setItem('soup.learned', '1'); } catch(e){} learned = true;
+    setTimeout(() => { if (lesson && lesson.net){ lesson = null; $('coach').hidden = true; for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint'); } }, 9000); return;
+  }
   if (L.i >= LESSON.length){
     /* a moment to see the cut letters land beside you before the last card */
     $('coachN').textContent = ''; $('coachT').textContent = 'Nice cut'; $('coachX').textContent = 'Its letters landed beside you. In a round, they are yours to collect.';
@@ -547,7 +564,7 @@ function nextStep(){
   }
   const st = LESSON[L.i]; if (st.enter) st.enter();
   const c = $('coach'); c.hidden = false;
-  $('coachN').textContent = `${L.i + 1}/${LESSON.length}`; $('coachT').textContent = st.title;
+  $('coachN').textContent = `${L.i + 1}/${lessonSteps().length}`; $('coachT').textContent = st.title;
   $('coachX').textContent = st.text(); $('coachNote').textContent = st.note || '';
   $('coachTip').hidden = true;
   c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
@@ -566,7 +583,7 @@ function addTarget(){
 }
 /* a light hand while you collect: a letter that does not fit gets a tip, and the next letter needed is never far */
 function lessonTick(dt){
-  const L = lesson; if (!L || L.i < 0 || L.i >= LESSON.length || !me) return;
+  const L = lesson; if (!L || L.i < 0 || L.i >= lessonSteps().length || !me) return;
   const h = me.s.head;
   if (L.last) L.moved += Math.hypot(h.x - L.last.x, h.y - L.last.y);
   L.last = {x:h.x, y:h.y};
@@ -583,7 +600,7 @@ function lessonTick(dt){
     if (off) tip.textContent = `That letter does not fit the Cleaver. ${touchy() ? 'Drop' : 'Drop (X)'} takes it back off.`;
     if (L.i === 2 && pinned !== 'Cleaver') pinned = 'Cleaver';
   }
-  if (L.i === 2){
+  if (L.i === 2 && !L.net){
     L.supplyT -= dt;
     if (L.supplyT <= 0){
       L.supplyT = 0.5;
@@ -628,7 +645,10 @@ function endLesson(){
   reset();
 }
 /* skipping a lesson that came from a room goes back to that room */
-$('coachSkip').addEventListener('click', () => { if (LEARN_ROOM) location.href = '/' + LEARN_ROOM; else endLesson(); });
+$('coachSkip').addEventListener('click', () => {
+  if (lesson && lesson.net){ lesson = null; $('coach').hidden = true; for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint'); return; }
+  if (LEARN_ROOM) location.href = '/' + LEARN_ROOM; else endLesson();
+});
 function watchRoom(){
   watchOnly = true; setTour(true);
   for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec', 'wStop']) $(id).hidden = true;
@@ -1167,7 +1187,7 @@ function renderLobby(){
 }
 function renderClock(){
   const s = Math.ceil(world.timeLeft);
-  $('time').textContent = world.lobby ? (lesson ? 'Learn' : net && net.autoIn ? `Starts in ${Math.ceil(net.autoIn)}` : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('time').textContent = world.lobby ? (lesson && !lesson.net ? 'Learn' : net && net.autoIn ? `Starts in ${Math.ceil(net.autoIn)}` : 'Lobby') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   renderLobby();
   const fp = focusP(); if (!fp) return;
   $('score').textContent = complexity(fp);
