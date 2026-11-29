@@ -357,7 +357,7 @@ const MODES = {
   },
   hunt:{
     score(p, i){
-      if (!i.cleaver || p.ai.huntCd > 0) return 0;
+      if (!i.cleaver || p.ai.huntCd > 0 || G.lobby) return 0;   /* practice bots in a room's lobby never hunt */
       const tr = p.mind.traits; let best = null;
       for (const r of i.rivals){ const pv = preyValue(p, i, r.o, r.d); if (pv && (!best || pv.v > best.v)) best = pv; }
       p.ai.preyPick = best;

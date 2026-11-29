@@ -199,6 +199,9 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .edgeblur.round{-webkit-mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%);mask-image:radial-gradient(circle farthest-side at 50% 50%,transparent 62%,#000 86%)}
 /* raw-colours-end */
 
+/* the coach card steps down below the host's Start button when both are up (Learn in a room's lobby) */
+.lobbybar:not([hidden]) ~ .coach{top:calc(var(--gap-edge) + var(--ctl) + 14px)}
+
 /* ---------- small screens ---------- */
 @media (max-width:760px){ .lobbybar,.coach{top:52px} }
 /* the spectate bar goes up a row wherever it would cover the buttons at the bottom left (most laptop screens), and
