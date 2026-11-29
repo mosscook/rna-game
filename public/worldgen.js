@@ -33,7 +33,7 @@ function blur(a, GX, GY, r){
 }
 
 /* the depth bands (as in the lab): E >= WALL is a wall; the black depth is below 0.14 */
-const WALL = 0.86, DEFAULTS = {layout:'auto', asymmetry:0.85, offset:1, elongation:1, variance:1, sea:1, lagoon:1650, mounds:7, rin:280, rim:58, door:50, channel:220, spread:20, pockets:4, rosettes:60, gap:10, slope:30, dither:2.3, craters:36, basins:2, chimneys:6, lava:4, impacts:3, ispread:0.55, erosion:0.5, calderas:2, rivers:0.5, riverDepth:0.5, pattern:1, contrast:0.6, scale:1, outer:['island', 'chimneys', 'ice', 'ridge']};
+const WALL = 0.86, DEFAULTS = {layout:'archipelago', asymmetry:0.8, offset:1, elongation:1, variance:1, sea:0.5, lagoon:1650, mounds:7, rin:280, rim:58, door:50, channel:220, spread:20, pockets:4, rosettes:60, gap:10, slope:30, dither:2.3, craters:36, basins:2, chimneys:14, lava:4, impacts:3, ispread:0.55, erosion:0.5, calderas:2, rivers:0.5, riverDepth:0.5, pattern:2, contrast:0, scale:1, outer:['island', 'chimneys', 'ice', 'ridge']};
 
 /* ---- the big picture: layout styles ----
    A style is a recipe for the map's large shapes: how far each trait is pushed, 0 (not at all) to 1 (fully).
@@ -684,13 +684,14 @@ const PATTERNS = {
      scale     the size of the pattern's features (1 = about 250 px from one to the next)
      strength  how much it raises and lowers the land (0.3 = up to 0.3 of the whole depth range, two or three bands)
      follow    how much it bends to the land: along the contours, or for streaks how far they run downhill */
+/* Moss's terrain, 29 Nov 2026 (with an archipelago layout, sea 0.5, 14 chimneys, pattern 2, contrast 0 above) */
 const PLACE_PATTERNS = {
-  lagoon:  {type:'ripples', scale:0.8, strength:0.3, follow:0.6},
-  flats:   {type:'terraces', scale:1, strength:0.4, follow:1},
-  island:  {type:'streaks', scale:1, strength:0.45, follow:1},
-  chimneys:{type:'pits', scale:0.8, strength:0.45, follow:0.2},
-  ice:     {type:'cracks', scale:1, strength:0.5, follow:0.7},
-  ridge:   {type:'ridges', scale:1, strength:0.45, follow:0.4}};
+  lagoon:  {type:'spots', scale:2.5, strength:0.46, follow:1.5},
+  flats:   {type:'cracks', scale:0.4, strength:0.3, follow:1.5},
+  island:  {type:'terraces', scale:0.4, strength:0.8, follow:1.5},
+  chimneys:{type:'ridges', scale:1.8, strength:0.8, follow:1.5},
+  ice:     {type:'ripples', scale:1, strength:0.08, follow:0},
+  ridge:   {type:'labyrinth', scale:0.4, strength:0.8, follow:1.5}};
 
 const hash2 = (i, j, s) => { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(s, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /* a reaction-diffusion square that repeats: grown once per pattern name, then kept for the rest of the session.
