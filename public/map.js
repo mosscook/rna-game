@@ -126,7 +126,7 @@ let world = null, surf = null, worldHash = 0;
    wall     0..1   the least brightness walls keep, so they read as solid even with no fill
    deep     [r,g,b] the colour of the black depths, and of the ground where fill is 0
    colours  {place: [r,g,b]} each place's colour (missing ones use worldgen's) */
-const LOOK_BASE = {fill:1, depth:1, line:0, lineW:1, lineFade:0.5, wall:0, wallLine:1, hueShift:0, gap:0, layers:3, gapCurve:1, sides:3, sideDark:0.6, bright:1, sat:1, deep:[3, 5, 7], colours:{}, coloursLow:{}};
+const LOOK_BASE = {vig:0.56, edgeFade:480, darkFill:0.3, fill:1, depth:1, line:0, lineW:1, lineFade:0.5, wall:0, wallLine:1, hueShift:0, gap:0, layers:3, gapCurve:1, sides:3, sideDark:0.6, bright:1, sat:1, deep:[3, 5, 7], colours:{}, coloursLow:{}};
 /* hue shifting: each place's layers run from its top colour (the highest layer) to a bottom colour (the deepest). The
    bottom is the place's coloursLow entry if it has one, or else the top colour turned hueShift degrees round the wheel */
 function hueTurn([r, g, b], deg){
@@ -458,7 +458,7 @@ function update(dt, ev, heads){
 /* the ground's chunks, newest last. The cache is capped by bytes (raised parallax layers make chunks bigger), and a
    generated-world chunk is drawn a few rows at a time within each frame's time budget, so no frame freezes on it */
 const chunks = new Map(), jobs = new Map(); let renderBudget = 0, chunkBytes = 0, chunkDeadline = 0;
-const CHUNK_BYTES = 40e6, CHUNK_MS = 6;
+const CHUNK_BYTES = 72e6, CHUNK_MS = 6;   /* about 27 chunks: the view, its ring, and room to warm a jump's destination */
 const chunkSize = c => { const f = c.floor || c; let b = f.width * f.height * 4; if (c.layers) for (const q of c.layers) if (q) b += q.c.width * q.c.height * 4 * (q.side ? 2 : 1); return b; };
 function storeChunk(key, c){
   c.__b = chunkSize(c); chunks.set(key, c); chunkBytes += c.__b;
@@ -636,14 +636,30 @@ function chunk(kx, ky){
 /* draw the ground under everything: only the chunks in view, at most a few new ones per frame */
 /* draw the chunks around a point ahead of time (the start screen calls this, so a round starts without black squares) */
 function warm(x, y, ms, rad){
-  if (!world) return; chunkDeadline = performance.now() + ms; const S = CH * CELL, r = rad || 1, cx = Math.floor(x / S), cy = Math.floor(y / S);
+  if (!world) return;
+  if (over.dirty){ buildMinimap(over); return; }   /* the overview first: it stands in for chunks not drawn yet */
+  chunkDeadline = performance.now() + ms; const S = CH * CELL, r = rad || 1, cx = Math.floor(x / S), cy = Math.floor(y / S);
   for (let d = 0; d <= r; d++) for (let ky = cy - d; ky <= cy + d; ky++) for (let kx = cx - d; kx <= cx + d; kx++){
     if (Math.max(Math.abs(kx - cx), Math.abs(ky - cy)) !== d || kx < 0 || ky < 0 || kx * S >= W || ky * S >= H) continue;
     if (!chunks.has(kx + ',' + ky)){ chunk(kx, ky); if (performance.now() > chunkDeadline) return; }
   }
 }
+/* whether the chunks around a point are all drawn (a jump waits for this before it cuts) */
+function ready(x, y, rad){
+  if (!world) return true; const S = CH * CELL, r = rad || 1, cx = Math.floor(x / S), cy = Math.floor(y / S);
+  for (let ky = cy - r; ky <= cy + r; ky++) for (let kx = cx - r; kx <= cx + r; kx++){
+    if (kx < 0 || ky < 0 || kx * S >= W || ky * S >= H) continue;
+    if (!chunks.has(kx + ',' + ky)) return false;
+  }
+  return true;
+}
+let boostUntil = 0;
+/* a jump (switching the strand watched): build chunks faster for a moment */
+function boost(ms){ boostUntil = performance.now() + (ms || 1200); }
 function drawBase(g, camX, camY, vw, vh, t){
-  renderBudget = 3; chunkDeadline = performance.now() + CHUNK_MS;
+  if (world && over.dirty) buildMinimap(over);
+  const now = performance.now();
+  renderBudget = 3; chunkDeadline = now + (now < boostUntil ? CHUNK_MS * 2.5 : CHUNK_MS);
   /* parallax, as a camera above the water sees it: the strands swim at the surface, and the ground lies below it, each
      layer deeper than the one above. A layer at depth d is drawn scaled about the middle of the view by 1 / (1 + d x gap),
      as a pinhole camera would see it: the walls (which reach the surface, and are where strands collide) are drawn as
@@ -662,6 +678,12 @@ function drawBase(g, camX, camY, vw, vh, t){
     for (let ky = j0; ky <= j1; ky++) for (let kx = k0; kx <= k1; kx++){
       const c = chunk(kx, ky);
       if (c) g.drawImage(c.floor || c, kx * S, ky * S, S + 1, S + 1);   /* a pixel of overlap hides seams when the floor is drawn scaled */
+      else if (world && over.c){
+        /* not drawn yet (a jump to another strand, or fast swimming): the overview picture of that square stands in until
+           the detailed chunk is ready, so the view never shows empty blocks */
+        const R = over.R, sx = kx * CH * R, sy = ky * CH * R, sw = Math.min(CH * R, over.c.width - sx), sh = Math.min(CH * R, over.c.height - sy);
+        if (sw > 0 && sh > 0){ g.imageSmoothingEnabled = true; g.drawImage(over.c, sx, sy, sw, sh, kx * S, ky * S, sw / R * CELL + 1, sh / R * CELL + 1); }
+      }
       else { g.fillStyle = COL[K.OCEAN]; g.fillRect(kx * S, ky * S, S, S); }
     }
   });
@@ -960,11 +982,11 @@ function randomOf(types){
 }
 
 return {get W(){ return W; }, get H(){ return H; }, get world(){ return world; }, get surface(){ return surf; }, get worldHash(){ return world ? worldHash : 0; }, get worldLook(){ return JSON.parse(JSON.stringify(look)); }, setWorldLook, LOOK_BASE, CELL, K, CELLS, generate, update, typeAt, cellAt, solidAt, speedAt, flowAt, zoneAt, shelterAt, saltAt, smokerAt, lowTide, poolAt,
-  spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, drawMinimap, drawOverview,
+  spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, drawMinimap, drawOverview, boost, ready,
   setLabelDrawer:f => { label = f; },
   get lavas(){ return lavas; }, lavaAt, lavaNear, lowsOf, warm, setLow,
   get lobby(){ return lobby; }, get tide(){ return tide; }, get springs(){ return springs; }, get smokers(){ return smokers; }, get rafts(){ return rafts; }, get pools(){ return pools; },
-  get meteors(){ return meteors; }, get uvFlashes(){ return uvFlashes; }, get craters(){ return craters; }, get geysers(){ return geysers; }, get chunkCount(){ return chunks.size; }, setSoft, renderChunk};
+  get meteors(){ return meteors; }, get uvFlashes(){ return uvFlashes; }, get craters(){ return craters; }, get geysers(){ return geysers; }, get chunkCount(){ return chunks.size; }, get chunkMB(){ return chunkBytes / 1e6; }, setSoft, renderChunk};
 };
 window.SoupMap = makeSoupMap();
 window.SoupMap.create = makeSoupMap;

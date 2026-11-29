@@ -17,7 +17,7 @@
   <svg id="sv" aria-hidden="true"></svg>
   <canvas id="top" aria-label="The soup. Your strand swims toward the pointer and collects the letters its head touches."></canvas>
 
-  <div class="hud float" aria-live="off"><b id="time">5:00</b><span class="sc"><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
+  <div class="hud float" aria-live="off"><b id="time">5:00</b><span class="sc" hidden><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
 
   <button class="trk float" id="trk" type="button" aria-controls="panel" aria-expanded="false" hidden></button>
   <button class="fab float" id="bRec" type="button" aria-controls="panel" aria-expanded="false">Recipes<kbd>R</kbd></button>
@@ -163,7 +163,11 @@ let watchId = null, tour = false, tourT = 0, watchOnly = false, fullMap = false;
 /* whose view the screen shows: the strand being watched, or yours */
 const focusP = () => (watchId != null && L.players.find(p => p.id === watchId)) || me;
 const others = () => L.players.filter(p => p !== me && (!net || net.inRoster(p.id))).sort((a, b) => a.id - b.id);
+/* a switch to a strand elsewhere on the map: the camera holds where it is while the ground there is drawn (up to 0.6 s),
+   then cuts to it with a quick dip to dark, so the view never glides across half-drawn ground */
+let camHold = null, camDip = 0;
 function watch(p){
+  if ((p ? p.id : null) !== watchId){ MAP.boost(); camHold = {until:performance.now() + 600}; }
   watchId = p ? p.id : null; tourT = 0;
   if (watchId == null && !watchOnly && fullMap){ fullMap = false; $('wMap').setAttribute('aria-pressed', 'false'); }
   if (net) net.spectate(watchId, fullMap);
@@ -743,6 +747,23 @@ function gooRuns(s, test){
 }
 function outlinePath(s){ const o = s.outline; return o.all ? wholePath(s) : gooRuns(s, i => o.gcov[i]); }
 function wholePath(s){ const q = new Path2D(); if (s.nodes.length) gooRun(q, s, 0, s.nodes.length - 1); else { q.moveTo(s.head.x, s.head.y); q.lineTo(s.head.x + 0.1, s.head.y); } return q; }
+/* the minimap is off (Nov 29); the code stays, so true brings it back */
+const SHOW_MINIMAP = false;
+const MAX_LOOSE = 16;   /* the loose tail's limit (sim.js MAXLOOSE) */
+/* the map's edges fade into the dark, so the raised layers (drawn smaller with depth) never show a clipped edge */
+const edgeG = {w:-1, W:0, H:0, g:null};
+function drawEdgeFade(g, w, vw, vh){
+  if (!(w > 0)) return;
+  if (edgeG.w !== w || edgeG.W !== W || edgeG.H !== H){
+    const mk = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(2,3,6,1)'); q.addColorStop(0.35, 'rgba(2,3,6,.82)'); q.addColorStop(0.7, 'rgba(2,3,6,.3)'); q.addColorStop(1, 'rgba(2,3,6,0)'); return q; };
+    edgeG.w = w; edgeG.W = W; edgeG.H = H; edgeG.g = [mk(0, 0, w, 0), mk(W, 0, W - w, 0), mk(0, 0, 0, w), mk(0, H, 0, H - w)];
+  }
+  const [l, r, t, b] = edgeG.g;
+  if (camX < w){ g.fillStyle = l; g.fillRect(-10, -10, w + 10, H + 20); }
+  if (camX + vw > W - w){ g.fillStyle = r; g.fillRect(W - w, -10, w + 10, H + 20); }
+  if (camY < w){ g.fillStyle = t; g.fillRect(-10, -10, W + 20, w + 10); }
+  if (camY + vh > H - w){ g.fillStyle = b; g.fillRect(-10, H - w, W + 20, w + 10); }
+}
 function drawGoo(camX, camY, vw, vh){
   const list = [];
   for (const p of L.players) if (p.alive && p.s.visible) list.push(p.s);
@@ -750,8 +771,10 @@ function drawGoo(camX, camY, vw, vh){
   if (!list.length) return;
   if (!defaultGoo) defaultGoo = getComputedStyle(document.documentElement).getPropertyValue('--goo').trim() || RS.S.cGoo || '#fff';
   const whole = new Map(), pathOf = s => { let q = whole.get(s); if (!q){ q = wholePath(s); whole.set(s, q); } return q; };
-  /* the fill, straight onto the map canvas */
+  /* the fill, straight onto the map canvas: first a faint black body (so strands read over bright ground), then the colour */
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const dk = lookVal('darkFill');
+  if (dk > 0){ ctx.strokeStyle = '#000'; ctx.globalAlpha = dk; for (const s of list){ const o = s.outline; if (o.inner > 0){ ctx.lineWidth = o.inner; ctx.stroke(pathOf(s)); } } }
   for (const s of list){
     const o = s.outline; if (!o.fill) continue;
     ctx.strokeStyle = o.col || defaultGoo; ctx.lineWidth = o.inner; ctx.globalAlpha = Math.max(0, Math.min(1, o.op * o.alpha));
@@ -884,7 +907,12 @@ function draw(t){
   const nn = fp.s.nodes; let bx = mh.x, by = mh.y;
   if (nn.length){ let sx = 0, sy = 0; for (const q of nn){ sx += q.x; sy += q.y; } bx = mh.x * 0.6 + sx / nn.length * 0.4; by = mh.y * 0.6 + sy / nn.length * 0.4; }
   const gx = vw >= W ? (W - vw) / 2 : clamp(bx - vw / 2, 0, W - vw), gy = vh >= H ? (H - vh) / 2 : clamp(by - vh / 2, 0, H - vh);
-  const ce = camT == null ? 1 : Math.min(1, (t - camT) * 4); camT = t;
+  let ce = camT == null ? 1 : Math.min(1, (t - camT) * 4); camT = t;
+  if (camHold){
+    const far = Math.abs(gx - camX) > vw * 0.6 || Math.abs(gy - camY) > vh * 0.6;
+    if (!far || whole) camHold = null;
+    else { MAP.warm(bx, by, 10, 1); if (MAP.ready(bx, by, 1) || performance.now() > camHold.until){ camHold = null; ce = 1; camDip = 1; } else ce = 0; }
+  }
   camX += (gx - camX) * ce; camY += (gy - camY) * ce;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#020306'; ctx.fillRect(0, 0, cw, ch);
@@ -894,6 +922,7 @@ function draw(t){
   /* the whole map: one overview picture (the minimap's look, finer) rather than every detailed chunk at once */
   if (whole) MAP.drawOverview(ctx); else MAP.drawBase(ctx, camX, camY, vw, vh, t);
   MAP.drawOver(ctx, camX, camY, vw, vh, still ? 0 : t);
+  drawEdgeFade(ctx, lookVal('edgeFade'), vw, vh);
   if (devBiomes) drawBiomes(ctx, vw, vh);
   LENS.drawBack(ctx, camX, camY, cw, ch, scale, t, dpr);
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camX * scale * dpr, -camY * scale * dpr);
@@ -928,6 +957,16 @@ function draw(t){
     if (whole){ label(tx, p.name, h.x, h.y - 14 / scale, T[p.col], 12 / scale); continue; }   /* names stay readable at any zoom */
     if (p.inv > 0 && Math.floor(t * 8) % 2){ tx.beginPath(); tx.arc(h.x, h.y, 9, 0, TAU); tx.lineWidth = 1.5; tx.strokeStyle = T[p.col]; tx.stroke(); }
     label(tx, p.name, h.x, h.y - 18, T[p.col]);
+    /* full: no more letters fit (the loose tail, or the whole strand). Your strand (or the one watched) says so: a closed
+       amber ring on its tail end and "full" under its name, until something is folded, dropped or cut */
+    if (p === fp){
+      const full = p.s.length >= RS.MAXLEN ? 'full: longest a strand can be' : p.s.tail.length >= MAX_LOOSE ? 'full: fold or drop' : '';
+      if (full){
+        const e = p.s.nodes[p.s.nodes.length - 1] || h, pu = 0.6 + 0.4 * Math.sin(t * 5);
+        tx.lineWidth = 2; tx.strokeStyle = T.warn; tx.globalAlpha = pu; tx.beginPath(); tx.arc(e.x, e.y, 9, 0, TAU); tx.stroke(); tx.globalAlpha = 1;
+        label(tx, full, h.x, h.y + 20, T.warn, 10);
+      }
+    }
     if (p.isBot && showThoughts && p.ai.label && seen(h.x, h.y, 100)) label(tx, p.ai.label, h.x, h.y - 32, T.muted, 10);
   }
   /* segments folded with a mistake: a small sparkle on a lucky one, a faint dotted ring on a weak one */
@@ -967,7 +1006,8 @@ function draw(t){
       tx.beginPath(); tx.moveTo(12, 0); tx.lineTo(-4, -7); tx.lineTo(-4, 7); tx.closePath(); tx.fillStyle = T.stain; tx.fill(); tx.restore();
     }
   }
-  if (whole){ drawStick(); return; }   /* the whole map is on screen: no minimap */
+  if (camDip > 0){ tx.fillStyle = '#000'; tx.globalAlpha = camDip * 0.6; tx.fillRect(0, 0, cw, ch); tx.globalAlpha = 1; camDip = Math.max(0, camDip - 0.09); }
+  if (whole || !SHOW_MINIMAP){ drawStick(); return; }   /* the whole map is on screen, or the minimap is switched off */
   /* on narrow screens the minimap sits above the action buttons */
   /* the minimap shows the area in play: the lobby's pool, or the whole world */
   const mv = MAP.miniView(), mw = cw < 520 ? 110 : 170, k = mw / mv.w, mhh = mv.h * k, mx = cw - mw - 10, my = ch - mhh - 10 - (cw < 520 ? 50 : 0);
@@ -1279,15 +1319,18 @@ try {
   else if (localStorage.getItem('soup2.look') === 'outline') looks.slot = 'lines';
 } catch(e){}
 { const q = new URLSearchParams(location.search).get('look'); if (q) looks.slot = /^(lines|outline)$/.test(q) ? 'lines' : 'filled'; }
+{ const v = looks[looks.slot].vig; if (v != null) document.documentElement.style.setProperty('--vig-in', Math.round(v * 100) + '%'); }
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 let lookWorld = null;   /* whether the look settings last synced for the generated world (it has them) or the classic map */
+const lookVal = k => looks[looks.slot][k] != null ? looks[looks.slot][k] : MAP.LOOK_BASE[k];
 function applyLook(){
   MAP.setWorldLook(looks[looks.slot]);
+  document.documentElement.style.setProperty('--vig-in', Math.round(lookVal('vig') * 100) + '%');
   try { localStorage.setItem('soup2.looks', JSON.stringify(looks)); } catch(e){}
 }
 const toggleLook = () => { if (!MAP.world) return; looks.slot = looks.slot === 'filled' ? 'lines' : 'filled'; applyLook(); syncLookPanel(); };
-const LOOK_SLIDERS = [['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
+const LOOK_SLIDERS = [['vig', 'Vignette (lower = bigger)', 0.2, 0.9, 0.01], ['edgeFade', 'Map edge fade (px)', 0, 1200, 20], ['darkFill', 'Strand dark fill', 0, 0.8, 0.02], ['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
 function lookPanel(){
   return `<p class="note" id="lkNote" hidden>Only the generated world uses these; this is the classic map.</p>`
     + `<div class="row">${Object.entries(LOOK_SLOTS).map(([k, t]) => `<button class="btn" type="button" data-slot="${k}">${t}</button>`).join('')}<span class="note">editing this look · ◯ / O switches</span></div>`

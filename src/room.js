@@ -16,7 +16,7 @@ export function versionOf(env){ const m = env && env.CF_VERSION_METADATA; return
 const HZ = 30, TICK = 1 / HZ;
 const MIN_STRANDS = 10;          /* bots keep the room at least this busy */
 const WORLD_SIZE = 0.7;         /* a generated world, when the host picks one: 0.7 of the classic map across (about half the area) */
-const MAX_HUMANS = 12;           /* more than this and Chromebooks struggle to draw the room */
+const MAX_HUMANS = 40;           /* a safety ceiling, not a class size: each page draws only what is near it */
 const MAX_WATCHERS = 6;          /* tabs that only watch (a teacher's projector): no strand, not counted as players */
 const ROUND = 600;               /* seconds of play (10 minutes) */
 const RESULTS = 15;              /* seconds on the results screen before the next map */

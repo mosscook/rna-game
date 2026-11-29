@@ -99,13 +99,13 @@ check(!!s1 && a.last.s.P.some(e => e[0] === far[0]), 'a spectating player still 
 check(Math.hypot(s1[1] - s0[1], s1[2] - s0[2]) < 60, `steering is ignored while spectating (${Math.round(Math.hypot(s1[1] - s0[1], s1[2] - s0[2]))} px)`);
 a.ws.send(JSON.stringify({t:'v', id:null})); await sleep(200);
 
-/* fill the room: 12 humans max (the watcher, still here, does not count) */
+/* fill the room: 40 humans max (the watcher, still here, does not count) */
 const extra = [];
-for (let i = 0; i < 10; i++){ const x = player('CCC', 'tokx' + i + 'xxxxxx'); extra.push(x); await x.open(); }
+for (let i = 0; i < 38; i++){ const x = player('CCC', 'tokx' + i + 'xxxxxx'); extra.push(x); await x.open(); }
 await sleep(800);
 const full = extra.filter(x => x.full).length;
-check(full === 1, `room caps at 12 players (${full} turned away)`);
-check(a.last.r.P.length === 12, `12 strands with 12 players, no bots (${a.last.r.P.length})`);
+check(full === 1, `room caps at 40 players (${full} turned away)`);
+check(a.last.r.P.length === 40, `40 strands with 40 players, no bots (${a.last.r.P.length})`);
 for (const x of extra) x.ws.close();
 c.ws.close();
 await sleep(500);

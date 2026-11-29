@@ -372,6 +372,7 @@ function create(opts){
           if (dist(h.x, h.y, q.x, q.y) < reach){
             p.s.append(q.b); nucs.splice(i, 1); dirty(p); p.stats.letters++;
             if (p.s.tail.length >= MAXLOOSE) tell(p, 'Your loose tail is full. Fold it or drop letters.');
+            else if (p.s.length >= RS.MAXLEN) tell(p, `Your strand is as long as a strand can be (${RS.MAXLEN} letters). Fold, drop or lose some to grow again.`);
             break;
           }
         }

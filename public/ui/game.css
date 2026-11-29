@@ -170,8 +170,9 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 
 /* ---------- the microscope look (lens.js): layers between the strands and the top canvas ---------- */
 .lens,.edgeblur{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lens.soft{background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 52%,rgb(0 0 0/.28) 78%,rgb(0 0 0/.62) 100%)}
-.lens.eyepiece{background:radial-gradient(circle farthest-side at 50% 50%,transparent 72%,rgb(0 0 0/.45) 90%,rgb(0 0 0/.9) 99%,#000 100%)}
+/* --vig-in: where the darkening starts (the map look's Vignette slider sets it; lower = a bigger vignette) */
+.lens.soft{background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent calc(var(--vig-in,56%) - 14%),rgb(0 0 0/.4) calc(var(--vig-in,56%) + 16%),rgb(0 0 0/.78) 100%)}
+.lens.eyepiece{background:radial-gradient(circle farthest-side at 50% 50%,transparent var(--vig-in,56%),rgb(0 0 0/.55) calc(var(--vig-in,56%) + 22%),rgb(0 0 0/.93) 97%,#000 100%)}
 .lens.rim::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 66%,rgb(90 200 255/.07) 74%,rgb(255 90 210/.07) 82%,transparent 90%)}
 .lens.eyepiece.rim::after{background:radial-gradient(circle farthest-side at 50% 50%,transparent 80%,rgb(90 200 255/.09) 86%,rgb(255 90 210/.09) 92%,transparent 97%)}
 .lens .grain{position:absolute;inset:-160px;opacity:.07;will-change:transform;animation:grain .6s steps(5) infinite}

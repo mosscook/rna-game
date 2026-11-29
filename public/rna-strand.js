@@ -56,7 +56,7 @@ const DEFAULTS = {glyph:'dot', color:'base', backbone:'wire', lineW:0.5, helixBa
   pairing:'recipes', looseGap:1.5, minStem:2, foldSpeed:6, shape:1, side:'alternate', sticky:false,
   illus:true, behave:true, repSpeed:18.5, detSize:4, memStyle:'chamber', memDiam:10, memSlope:0.8, memTurns:2.5, memLength:8.5, memTwist:1, memSqueeze:0.95,
   cleaverSpikes:true, spikeLen:10.5, spikeLenB:8.5, spikeSlope:2, spikeTwist:0,
-  twist:true, rollStep:120, spacing:0.7, depthShade:1, turbine:true, spin:0.7, pitch:80, sweep:0.7,
+  twist:true, rollStep:120, spacing:0.7, depthShade:1, depthDim:0.85, detSpin:0.8, turbine:true, spin:0.7, pitch:80, sweep:0.7,
   particles:true, follow:false, zoom:1,
   cSpine:'#ffffff', cGoo:'#ffffff', cFn:'#7cf0ff', cA:'#3ddc97', cU:'#ff5a6e', cG:'#ffc93c', cC:'#4da3ff', cBg:'#04050a', v:3};
 const S = Object.assign({}, DEFAULTS);
@@ -665,6 +665,9 @@ function makeStrand(stage, opts){
     for (let k = 1; k < 80; k++) trail.push({x:last.x + dx / dl * k * 12, y:last.y + dy / dl * k * 12});
   }
   function detectors(){ const m = new Map(); for (const u of fold.units || []) if (BODY(u.fn) === 'circle') m.set(u.start, u); return m; }
+  /* a letter's opacity from its depth (-1 under the strand, 0 level with it, 1 above): level letters at 0.75 as before,
+     letters on top full, and letters turning under the strand fade much further, to 1 - depthDim */
+  const depthOp = zn => zn >= 0 ? 0.75 + 0.25 * zn : 0.75 + (0.75 - (1 - S.depthDim)) * zn;
   function layDetector(u, place, d, put){
     const G = detGeom(u), cnt = G.length, pr = modProg(u), Rd = S.detSize * LB;
     const L = (cnt - 1) * LB * (1 - pr) + 2 * Rd * pr;
@@ -672,7 +675,9 @@ function makeStrand(stage, opts){
     const p0 = flat[0], p1 = flat[cnt - 1], mA = flat[Math.floor((cnt - 1) / 2)], mB = flat[Math.ceil((cnt - 1) / 2)];
     const cx = (mA.x + mB.x) / 2, cy = (mA.y + mB.y) / 2;
     let tx = p1.x - p0.x, ty = p1.y - p0.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-    const nx = -ty, ny = tx, t = S.behave ? clock : 0, tilt = 0.5 * Math.sin(t * 0.9), ct = Math.cos(tilt), st = Math.sin(tilt);
+    /* the ring turns around the spine like every other structure (it used to rock a little), so its letters pass under
+       the strand and dim */
+    const nx = -ty, ny = tx, t = S.behave ? clock : 0, tilt = t * S.detSpin + u.start * 0.7, ct = Math.cos(tilt), st = Math.sin(tilt);
     for (let k = 0; k < cnt; k++){
       const g = G[k], f = flat[k];
       const X = cx + tx * g.x + nx * g.y * ct, Y = cy + ty * g.x + ny * g.y * ct, Z = g.y * st;
@@ -1389,11 +1394,11 @@ function makeStrand(stage, opts){
       if (outline.bases){
         /* the page draws the dot on its canvas: no SVG writes for this base */
         const o = i * 6, gg = outline.g; gg[o] = p.x; gg[o + 1] = p.y; gg[o + 2] = p.x + ca * G.rc * sc; gg[o + 3] = p.y + sa * G.rc * sc;
-        gg[o + 4] = R * (PURINE[seq[i]] ? 1.05 : 0.7) * sc; gg[o + 5] = 1 - 0.6 * (1 - zn) / 2 * S.depthShade;
+        gg[o + 4] = R * (PURINE[seq[i]] ? 1.05 : 0.7) * sc; gg[o + 5] = depthOp(zn);
         continue;
       }
       useEls[i].setAttribute('transform', `translate(${f1(p.x)} ${f1(p.y)}) rotate(${f1(p.ang * 180 / Math.PI)}) scale(${sc.toFixed(3)} ${(g.flip ? -sc : sc).toFixed(3)})`);
-      const op = (1 - 0.6 * (1 - zn) / 2 * S.depthShade).toFixed(2);
+      const op = depthOp(zn).toFixed(2);
       const te = letterEls[i];
       if (useEls[i].getAttribute('opacity') !== op){ useEls[i].setAttribute('opacity', op); if (te) te.setAttribute('opacity', op); }
       if (te){ te.setAttribute('x', f1(p.x + ca * G.rc)); te.setAttribute('y', f1(p.y + sa * G.rc)); }
