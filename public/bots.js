@@ -89,11 +89,15 @@ function tick(dt){
     } else { v.vx = 0; v.vy = 0; }
     v.x = h.x; v.y = h.y;
     /* where this strand's Cleaver spikes (anything with tips) are right now */
-    const tips = p._tips || (p._tips = []); tips.length = 0;
+    /* a resting Cleaver (shrunk to a stub after a cut) has no edge, so it is no threat; a strand whose Cleavers are all
+       resting is disarmed */
+    const tips = p._tips || (p._tips = []); tips.length = 0; let blades = 0;
     if (p.alive) for (const f of G.working(p)){
       const seg = SEG.get(f.fn); if (!seg || !seg.tips) continue;
+      blades++; if (p.rest && p.rest.get(f.start) > 0) continue;
       for (const j of seg.tips(f)){ const n = p.s.nodes[j]; if (n) tips.push(n); }
     }
+    p._disarmed = blades > 0 && !tips.length;
     if (p.mind){
       const m = p.mind;
       m.anger = Math.max(0, m.anger - dt * 0.06); m.fear = Math.max(0, m.fear - dt * 0.1);
@@ -157,6 +161,14 @@ function perceive(p){
   info.damaged = p.s.functions.filter(f => f.damaged);
   info.cleaver = p._tips.length > 0;
   info.joinerArmed = working(p).some(f => f.jstate === 'armed') && !p.s.tail.length;
+  /* timid while disarmed; careful when big (more to lose); running with a fresh haul; full (no room for letters) */
+  info.disarmed = !!p._disarmed;
+  info.big = clamp((p.s.length - 70) / 110, 0, 1);
+  info.haul = (p.ai.haulT || 0) > T;
+  info.full = p.s.length >= RS.MAXLEN - 6;
+  /* which way is away from everyone close (for running with a haul, when nobody near has spikes) */
+  info.cx = 0; info.cy = 0;
+  for (const r of info.rivals){ if (r.d > 900) continue; const oh = r.o.s.head, w = 1 - r.d / 900; info.cx += (h.x - oh.x) / (r.d || 1) * w; info.cy += (h.y - oh.y) / (r.d || 1) * w; }
   return info;
 }
 
@@ -174,6 +186,7 @@ function planRecipe(p, info){
   for (const fn of FNS){
     const L = G.recipeLen(fn);
     if (p.s.length + L > RS.MAXLEN) continue;
+    if (ai.ban && ai.ban[fn] > T) continue;   /* given up on for now */
     const prog = RS.recipeProgress(tail, fn), fits = prog.k === tail.length;
     const left = L - (fits ? prog.k : 0);
     /* rarer letters around here make a recipe slower to finish */
@@ -325,15 +338,19 @@ const MODES = {
   },
   flee:{
     score(p, i){
-      const tr = p.mind.traits; if (i.fear < 0.15) return 0;
+      const tr = p.mind.traits;
+      /* just took in a big fragment: get away from everyone nearby for a while, spikes or not */
+      if (i.haul && Math.hypot(i.cx, i.cy) > 0.15) return 3 + tr.caution;
+      if (i.fear < (i.disarmed ? 0.08 : 0.15)) return 0;
       const brave = i.cleaver ? tr.aggression * 0.8 + p.mind.anger * 0.4 : 0;
-      return i.fear * (0.8 + 1.6 * tr.caution + p.mind.fear) * (1.3 - brave) * (i.rank === 1 && i.late ? 1.5 : 1) + 0.3;
+      return i.fear * (0.8 + 1.6 * tr.caution + p.mind.fear) * (1.3 - brave) * (i.rank === 1 && i.late ? 1.5 : 1) * (i.disarmed ? 1.7 : 1) * (1 + 0.9 * i.big) + 0.3;
     },
     act(p, i){
       const h = i.h, tr = p.mind.traits;
       const sh = MAP.nearestOf([K.POCKET, K.BRINE, K.SLUSH, K.PORE], h.x, h.y, 700 + 400 * tr.caution);
-      p.ai.label = `fleeing ${i.threat ? i.threat.name : ''}`.trim();
-      const fx = i.fx, fy = i.fy, fl = Math.hypot(fx, fy) || 1;
+      const away = i.fear < 0.15 && i.haul;
+      p.ai.label = away ? 'running off with its catch' : i.disarmed ? `blades down, fleeing ${i.threat ? i.threat.name : ''}`.trim() : `fleeing ${i.threat ? i.threat.name : ''}`.trim();
+      const fx = away ? i.cx : i.fx, fy = away ? i.cy : i.fy, fl = Math.hypot(fx, fy) || 1;
       if (sh && (sh.x - h.x) * fx + (sh.y - h.y) * fy > -200){ p.ai.label += ' to shelter'; return sh; }
       return {x:h.x + fx / fl * 500, y:h.y + fy / fl * 500};
     }
@@ -346,7 +363,9 @@ const MODES = {
       p.ai.preyPick = best;
       if (!best || best.v <= 0.2) return 0;
       const tail = p.s.tail.length;
-      return best.v * (0.25 + 1.4 * tr.aggression + 0.6 * p.mind.anger + 0.3 * tr.opportunism) * (tail > 6 ? 0.6 : 1) * (p.ai.mode === 'lurk' ? 1.6 : 1);
+      if (i.haul) return 0;
+      return best.v * (0.25 + 1.4 * tr.aggression + 0.6 * p.mind.anger + 0.3 * tr.opportunism) * (tail > 6 ? 0.6 : 1) * (p.ai.mode === 'lurk' ? 1.6 : 1)
+        * (1 - 0.5 * i.big) * (i.full ? 1.5 : 1);
     },
     act(p, i){
       const ai = p.ai, pk = ai.preyPick; if (!pk || !pk.o.alive || !pk.o.s.nodes.length) return null; ai.prey = pk.o;
@@ -422,7 +441,7 @@ const MODES = {
         ai.lurkAt = cand[0] || null;
       }
       if (!ai.lurkAt) return 0;
-      return (0.5 + 1.3 * tr.patience) * (0.4 + tr.aggression) * (p.s.tail.length < 3 ? 1 : 0.4) * (ai.mode === 'lurk' && ai.modeT > 25 ? 0.2 : 1);
+      return (0.5 + 1.3 * tr.patience) * (0.4 + tr.aggression) * (p.s.tail.length < 3 ? 1 : 0.4) * (ai.mode === 'lurk' && ai.modeT > 25 ? 0.2 : 1) * (1 - 0.4 * i.big) * (i.full ? 1.4 : 1);
     },
     act(p, i){
       const L = p.ai.lurkAt, h = i.h;
@@ -457,7 +476,7 @@ const MODES = {
   forage:{
     score(p, i){
       const nn = nextNeed(p), tr = p.mind.traits;
-      if (p.s.tail.length >= G.MAXLOOSE || nn.drop) return 0;
+      if (p.s.tail.length >= G.MAXLOOSE || nn.drop || i.full) return 0;
       const q = bestLetter(p, i, nn.any ? null : nn.need);
       p.ai.food = q; p.ai.nn = nn;
       if (!q) return 0;
@@ -472,12 +491,26 @@ const MODES = {
       return q;
     }
   },
+  /* full: no room for another letter. Nothing to collect, so keep what it has: sit in shelter (or near where it is),
+     mending if it can; hunting and lurking get a boost above */
+  guard:{
+    score:(p, i) => i.full ? 1 : 0,
+    act(p, i){
+      const ai = p.ai, h = i.h;
+      if (!ai.guardAt || ai.mode !== 'guard') ai.guardAt = MAP.nearestOf([K.POCKET, K.BRINE, K.SLUSH], h.x, h.y, 1500) || {x:h.x, y:h.y};
+      ai.label = 'full: guarding what it has';
+      const g = ai.guardAt; if (dist(h.x, h.y, g.x, g.y) > 200) return g;
+      const a = T * 0.4 + p.id; return {x:g.x + Math.cos(a) * 120, y:g.y + Math.sin(a) * 120};
+    }
+  },
   travel:{
     score:() => 0.6,
     act(p, i){
       const ai = p.ai, h = i.h, nn = nextNeed(p);
+      /* a spot it has been heading for over 30 s is not working out: pick another */
+      if (ai.travelTo && T - (ai.travelSince || T) > 30){ ai.travelTo = null; }
       if (!ai.travelTo || dist(h.x, h.y, ai.travelTo.x, ai.travelTo.y) < 160 || ai.travelFor !== nn.need || ai.mode !== 'travel'){
-        ai.travelTo = travelSpot(p, nn.any ? null : nn.need); ai.travelFor = nn.need;
+        ai.travelTo = travelSpot(p, nn.any ? null : nn.need); ai.travelFor = nn.need; ai.travelSince = T;
       }
       const t = ai.travelTo;
       if (nn.drop) ai.label = 'dropping letters';
@@ -497,6 +530,24 @@ function think(p, dt){
   /* letters collected per second, smoothed: how fast I usually build */
   if (p.alive && T - (m.memT || 0) > 1){ m.memT = T; remember(p, p.s.head); }
   const n = p.s.length; if (ai.lastLen != null && n > ai.lastLen){ m.boredom = 0; ai.gotT = T; ai.rateGot = (ai.rateGot || 0) + Math.min(3, n - ai.lastLen); }
+  /* a big jump in length is a fragment taken in: run off with it for a while */
+  if (ai.lastLen != null && n - ai.lastLen >= 12) ai.haulT = T + 6 + 4 * m.traits.caution;
+  /* giving up: a recipe that has not moved forward in 25 s is set aside for 35 s */
+  if (ai.goal){
+    const k = RS.recipeProgress(tail, ai.goal).k;
+    if (ai.goalFor !== ai.goal || k !== ai.goalK){ ai.goalFor = ai.goal; ai.goalK = k; ai.goalSince = T; }
+    else if (T - ai.goalSince > 25){ (ai.ban || (ai.ban = {}))[ai.goal] = T + 35; ai.goal = null; ai.goalFor = null; ai.planT = 0; }
+  }
+  /* stuck: barely moved in 3 s while going somewhere: plan a new path and side-step for a moment */
+  if (!ai.posT || T - ai.posT > 3){
+    const h0 = p.s.head;
+    if (ai.posAt && ai.goalPt && p.alive && !p.fling && dist(h0.x, h0.y, ai.posAt.x, ai.posAt.y) < 45 && dist(h0.x, h0.y, ai.goalPt.x, ai.goalPt.y) > 200 && ai.mode !== 'lurk' && ai.mode !== 'guard'){
+      ai.path = null; ai.pathT = 0; ai.travelTo = null; ai.exploreAt = null;
+      const a = p.s.heading + (Math.random() < 0.5 ? 1 : -1) * (1.2 + Math.random());
+      ai.unstick = {x:h0.x + Math.cos(a) * 260, y:h0.y + Math.sin(a) * 260, until:T + 1.2};
+    }
+    ai.posAt = {x:h0.x, y:h0.y}; ai.posT = T;
+  }
   ai.lastLen = n; ai.rateT = (ai.rateT || 0) + dt;
   if (ai.rateT > 5){ const got = (ai.rateGot || 0); ai.rate = (ai.rate || 0.3) * 0.7 + (got / ai.rateT) * 0.3; ai.rateT = 0; ai.rateGot = 0; }
 
@@ -537,6 +588,7 @@ function steer(p){
   const ai = p.ai, h = p.s.head, m = p.mind;
   let g = ai.goalPt || {x:h.x, y:h.y};
   if (ai.follow && ai.mode){ const tg = MODES[ai.mode].act(p, ai.info); if (tg) g = tg; }
+  if (ai.unstick && T < ai.unstick.until) g = ai.unstick; else ai.unstick = null;
   let tx = g.x, ty = g.y;
   /* walls in the way: follow a path through the open cells, steering at the furthest point still in view */
   if (!MAP.lineClear(h.x, h.y, tx, ty)){
@@ -552,6 +604,12 @@ function steer(p){
     }
   } else ai.path = null;
   let dx = tx - h.x, dy = ty - h.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+  /* whiskers: if the way straight ahead hits a wall within 90 px, bend toward the nearest clear heading, so bots slide
+     along walls instead of grinding into them */
+  if (MAP.solidAt(h.x + dx * 90, h.y + dy * 90)){
+    const a0 = Math.atan2(dy, dx);
+    for (const da of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]){ const a = a0 + da; if (!MAP.solidAt(h.x + Math.cos(a) * 90, h.y + Math.sin(a) * 90)){ dx = Math.cos(a); dy = Math.sin(a); break; } }
+  }
   const avoid = (zx, zy, zr, reach, k0) => {
     const dv = dist(h.x, h.y, zx, zy) || 1, edge = dv - zr;
     if (edge < reach){ const k = (reach - edge) / reach * k0; dx += (h.x - zx) / dv * k; dy += (h.y - zy) / dv * k; }
