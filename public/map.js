@@ -539,6 +539,7 @@ function chunk(kx, ky){
 function warm(x, y, ms, rad){
   if (!world) return;
   if (over.dirty){ buildMinimap(over); return; }   /* the overview first: it stands in for chunks not drawn yet */
+  if (far.dirty){ buildMinimap(far, Math.min(ms, 6)); return; }   /* then its finer copy, a few rows at a time */
   chunkDeadline = performance.now() + ms; const S = CH * CELL, r = rad || 1, cx = Math.floor(x / S), cy = Math.floor(y / S);
   for (let d = 0; d <= r; d++) for (let ky = cy - d; ky <= cy + d; ky++) for (let kx = cx - d; kx <= cx + d; kx++){
     if (Math.max(Math.abs(kx - cx), Math.abs(ky - cy)) !== d || kx < 0 || ky < 0 || kx * S >= W || ky * S >= H) continue;
@@ -581,9 +582,9 @@ function drawBase(g, camX, camY, vw, vh, t){
       if (c) g.drawImage(c.floor || c, kx * S, ky * S, S + 1, S + 1);   /* a pixel of overlap hides seams when the floor is drawn scaled */
       else if (world && over.c){
         /* not drawn yet (a jump to another strand, or fast swimming): the overview picture of that square stands in until
-           the detailed chunk is ready, so the view never shows empty blocks */
-        const R = over.R, sx = kx * CH * R, sy = ky * CH * R, sw = Math.min(CH * R, over.c.width - sx), sh = Math.min(CH * R, over.c.height - sy);
-        if (sw > 0 && sh > 0){ g.imageSmoothingEnabled = true; g.drawImage(over.c, sx, sy, sw, sh, kx * S, ky * S, sw / R * CELL + 1, sh / R * CELL + 1); }
+           the detailed chunk is ready, so the view never shows empty blocks (the finer one once it is made) */
+        const M = far.c && !far.dirty ? far : over, R = M.R, sx = kx * CH * R, sy = ky * CH * R, sw = Math.min(CH * R, M.c.width - sx), sh = Math.min(CH * R, M.c.height - sy);
+        if (sw > 0 && sh > 0){ g.imageSmoothingEnabled = true; g.drawImage(M.c, sx, sy, sw, sh, kx * S, ky * S, sw / R * CELL + 1, sh / R * CELL + 1); }
       }
       else { g.fillStyle = COL[K.OCEAN]; g.fillRect(kx * S, ky * S, S, S); }
     }
@@ -729,7 +730,9 @@ function drawWarnings(g, camX, camY, vw, vh, t, early, text){
     const pulse = 0.5 + 0.5 * Math.sin(t * 14);
     g.globalAlpha = 0.1 + 0.14 * pulse; g.fillStyle = '#e8e2a0'; g.beginPath(); g.arc(u.x, u.y, u.r, 0, TAU); g.fill();
     g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = '#e3c54a'; g.setLineDash([10, 8]); g.stroke(); g.setLineDash([]);
-    text(`UV ${Math.max(0, u.t).toFixed(1)}`, u.x, u.y - u.r - 8);
+    /* time left as a ring that recedes around the zone, rather than a number */
+    timerRing(g, u.x, u.y, u.r + 12, Math.max(0, u.t) / Math.max(u.t0 || early, 0.1), '#ffe27a');
+    text('UV', u.x, u.y - u.r - 22);
   }
   for (const m of meteors){
     if (!seen(m.x, m.y, m.r + 400, camX, camY, vw, vh)) continue;
@@ -738,8 +741,16 @@ function drawWarnings(g, camX, camY, vw, vh, t, early, text){
     const sx = m.x - 900 * (1 - k), sy = m.y - 700 * (1 - k);
     g.globalAlpha = 0.9; g.strokeStyle = '#ffd2a0'; g.lineWidth = 4; g.beginPath(); g.moveTo(sx - 120, sy - 95); g.lineTo(sx, sy); g.stroke();
     g.fillStyle = '#fff3e0'; g.beginPath(); g.arc(sx, sy, 7, 0, TAU); g.fill(); g.globalAlpha = 1;
-    text(`METEORITE ${Math.max(0, m.t).toFixed(1)}`, m.x, m.y - m.r - 10);
+    timerRing(g, m.x, m.y, m.r + 14, Math.max(0, m.t) / 4.5, '#ffb27a');
+    text('METEORITE', m.x, m.y - m.r - 24);
   }
+}
+/* a warning's time left: a ring from 12 o'clock, clockwise, that shrinks to nothing as the moment arrives */
+function timerRing(g, x, y, r, f, col){
+  f = Math.max(0, Math.min(1, f)); if (f <= 0) return;
+  g.globalAlpha = 0.25; g.strokeStyle = col; g.lineWidth = 6; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+  g.globalAlpha = 0.95; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * f); g.stroke();
+  g.lineCap = 'butt'; g.globalAlpha = 1;
 }
 let label = (g, t, x, y) => { g.font = '800 42px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(230,235,255,.13)'; g.fillText(t, x, y); };
 

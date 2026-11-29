@@ -23,6 +23,7 @@
   --glass-op:86%;         /* how solid floating panels are over the soup (no blur: blur over a moving canvas is slow on Chromebooks) */
   --edge-op:80%;          /* how strong their outlines are */
   --shadow-a:.18;         /* how dark shadows are (0: none) */
+  --text-k:1;             /* the player's text size (the ☰ menu): multiplies the size knob */
 
   /* ---------- 2. theme ---------- */
   --field:#0D101C;        /* wells: fields, cards on a sheet */
@@ -96,6 +97,9 @@
 
 /* A light theme, kept from the first version (brightfield, like a slide under a microscope). Nothing switches to it
    yet: <html data-theme="light"> would. Everything derived above follows it. */
+/* high contrast (the ☰ menu): brighter text and outlines, solid panels. A knob moved in ?dev still wins (it is inline) */
+:root.hc{--ink:#FFFFFF; --muted:#D3D7E6; --line:#6A76B0; --glass-op:97%; --edge-op:100%}
+
 :root[data-theme="light"]{
   color-scheme:light;
   --field:#ECEEF4; --surface:#F9FAFC; --ink:#1D2136; --muted:#596079; --line:#D2D6E2;

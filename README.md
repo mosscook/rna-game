@@ -37,7 +37,9 @@ A room opens in a lobby: a mini version of the generated world (a small two-impa
 
 ## Speed on slow devices
 
-- **Low detail** (the **Lo** button): no goo, a lighter lens, and flat ground (no parallax). The button's choice is remembered on that device. On a device that stays under about 22 frames a second for 5 seconds of play, it switches on by itself once, with a note; pressing **Lo** to turn it off stops that for good on that device.
+- **The ☰ menu** (top left) holds the player's settings, each remembered on that device: **Sound** (on/off and volume), **Graphics** (Low: no goo fill, a lighter lens and flat ground; Medium: full map and strands without the lens's grain and bokeh; High: everything), **Text size** (S to XL, scaling every floating panel), **Hand** (which side Drop sits on, on phones), **Colour-blind letters** (Okabe and Ito's colour-blind-safe set for A, U, G and C) and **High contrast** (brighter text and outlines, solid panels, and stronger, brighter map lines). On a device that stays under about 22 frames a second for 5 seconds of play, Graphics drops to Low by itself once, with a note; choosing Medium or High afterwards stops that for good on that device.
+- **Phones** (under 640 px wide): the bottom bar holds only **Fold** and **Drop**, stretched across, with Drop on the thumb's side; Watch and Pause are in the ☰ menu.
+- **Warnings** for UV flashes and meteorites show their time left as a ring that shrinks around the zone, not a number.
 - When frames are slow the game takes fewer, bigger steps (up to 1/30 s, the server's rate, at most three a frame), instead of catching up with many small ones.
 - The ground is drawn a few rows at a time within about 6 ms a frame, and around your strand while the start screen shows, so a round starts without gaps and swimming into new ground does not freeze. The cache is capped at about 40 MB.
 - The current at a point comes from a 25 px grid filled in as it is asked for; names over the map are drawn once and reused, and only on screen; letter text in strands exists only when letters are shown.
@@ -105,7 +107,7 @@ Patterns are laid on in one pass, about 20 ms, so they are on for everyone, room
 
 `node tools/mapsheet.mjs --out sheet.png` draws 12 seeds side by side with no browser (`--places` for a close-up of each place, `--swatches` for the pattern library, `--set '{"layout":"strait"}'` for any setting). `node tools/mapstats.mjs --n 200` reports failed checks, regrown maps and build times over many seeds. The pictures in `docs/mapgen/` were made this way.
 
-The old painted (classic) map was removed on 29 Nov 2026; the Lo button is the fallback for slow devices.
+The old painted (classic) map was removed on 29 Nov 2026; Graphics: Low in the ☰ menu is the fallback for slow devices.
 
 The world's places use these ground types:
 
@@ -183,7 +185,7 @@ Recommended set: `?lens=motes,vignette,rim,bokeh,soft,scale`.
 
 ## Sound
 
-Sound is **off** until someone presses the **♪** button in the bottom bar (or M). A room of 30 laptops without headphones should be silent unless the teacher wants otherwise, and browsers refuse to start audio before a tap or key press anyway. Once on, it starts quiet, and a slider beside the button sets how loud. Both choices are remembered on that device. Pressing ♪ plays one letter sound, so you hear at once that it is on and how loud.
+Sound is **off** until someone turns it on in the ☰ menu (or presses M). A room of 30 laptops without headphones should be silent unless the teacher wants otherwise, and browsers refuse to start audio before a tap or key press anyway. Once on, it starts quiet, and a slider beside the button sets how loud. Both choices are remembered on that device. Pressing ♪ plays one letter sound, so you hear at once that it is on and how loud.
 
 A good classroom setup is one sound source: open the room on the projector with **Spectate**, and switch sound on there only. A watching tab hears the strand it follows.
 

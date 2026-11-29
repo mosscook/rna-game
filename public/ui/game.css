@@ -13,10 +13,10 @@
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 /* the size knob (--ui-zoom): every floating piece grows or shrinks together */
-.hud,.trk,.fab,.panel,.acts,.toast,.newver,.lobbybar,.watch,.coach,.dev,.sheet,.logo{zoom:var(--ui-zoom)}
+.hud,.trk,.fab,.panel,.acts,.toast,.newver,.lobbybar,.watch,.coach,.dev,.sheet,.logo,.menuBtn,.menu{zoom:calc(var(--ui-zoom) * var(--text-k))}
 
 /* ---------- top left: time, your complexity, your place, where you are ---------- */
-.hud{position:absolute;left:var(--gap-edge);top:var(--gap-edge);display:flex;gap:12px;align-items:center;padding:5px 12px;border-radius:var(--r-pill);font-size:var(--fs-md);color:var(--muted);pointer-events:none;max-width:calc(100% - 220px)}
+.hud{position:absolute;left:calc(var(--gap-edge) + var(--ctl) + 6px);top:var(--gap-edge);display:flex;gap:12px;align-items:center;padding:5px 12px;border-radius:var(--r-pill);font-size:var(--fs-md);color:var(--muted);pointer-events:none;max-width:calc(100% - 220px)}
 .hud b{color:var(--ink);font-variant-numeric:tabular-nums}
 .hud #time{font:800 var(--fs-2xl)/1 var(--font-display)}
 .hud .sc{display:flex;gap:4px;align-items:baseline}
@@ -50,8 +50,19 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 /* sound: a note, struck through while it is off; the volume slider only shows while it is on */
 .btn.snd{font-size:var(--fs-2xl);line-height:1}
 .btn.snd[aria-pressed="false"]{color:var(--muted);background:linear-gradient(to top right,transparent 46%,currentColor 47%,currentColor 53%,transparent 54%) center/18px 18px no-repeat,var(--glass)}
-.acts .vol{width:72px;height:var(--ctl);margin:0;accent-color:var(--stain);cursor:pointer}
-.acts .vol[hidden]{display:none}
+.menu .vol{flex:1;min-width:80px;height:var(--ctl);margin:0;accent-color:var(--stain);cursor:pointer}
+.menu .vol[hidden]{display:none}
+
+/* ---------- top left: the ☰ menu (sound, graphics, text size, hand, colour-blind letters, high contrast) ---------- */
+.menuBtn{position:absolute;left:var(--gap-edge);top:var(--gap-edge);width:var(--ctl);height:var(--ctl);display:grid;place-items:center;padding:0;border-radius:var(--r-pill);cursor:pointer;color:var(--ink)}
+.menu{position:absolute;left:var(--gap-edge);top:calc(var(--gap-edge) + var(--ctl) + 6px);width:min(300px,calc(100% - 2 * var(--gap-edge)));max-height:calc(100% - 2 * var(--gap-edge) - var(--ctl) - 6px);overflow-y:auto;border-radius:var(--r-lg);padding:10px;display:flex;flex-direction:column;gap:8px;z-index:var(--z-bars)}
+.menu .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--fs-md);color:var(--ink)}
+.menu .mrow>span{color:var(--muted)}
+.menu .seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-pill);background:var(--field)}
+.menu .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:var(--fs-sm);font-weight:700;padding:4px 9px;border-radius:var(--r-pill);cursor:pointer}
+.menu .seg button[aria-pressed="true"]{background:var(--stain-soft);color:var(--ink)}
+.menu input[type=checkbox]{width:18px;height:18px;accent-color:var(--stain)}
+.menu .phoneOnly{display:none}
 
 /* ---------- messages ---------- */
 .toast{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:min(88%,520px)}
@@ -200,7 +211,18 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
   .hud{gap:8px;padding:4px 10px;max-width:calc(100% - 130px)}
   #zone{display:none}
   kbd{display:none}
-  .acts .vol{display:none}
+  /* phones: only Fold and Drop at the bottom, stretched across, Drop on the thumb's side (the ☰ menu's Hand setting);
+     Watch and Pause move into the ☰ menu */
+  .acts{left:var(--gap-edge);right:var(--gap-edge)}
+  .acts>.btn{display:none}
+  .acts>#bFold,.acts>#bDrop{display:flex;flex:1;justify-content:center;align-items:center;height:52px;font-size:var(--fs-lg)}
+  .acts>#bFold[hidden],.acts>#bDrop[hidden]{display:none}
+  .acts>#bFold{order:1} .acts>#bDrop{order:2}
+  .lefty .acts>#bFold{order:2} .lefty .acts>#bDrop{order:1}
+  .menu .phoneOnly{display:flex}
+  .watch{bottom:72px}
+  #watchBar:not([hidden]) + .toast{bottom:124px}
+  .toast{bottom:72px}
   .sl,.chip{width:16px;height:20px;font-size:var(--fs-xs);line-height:18px}
 }
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} .btn.go.pulse{animation:none} .sl.next{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }

@@ -35,11 +35,20 @@
     <button class="btn float" type="button" id="bFold">Fold<kbd>Space</kbd></button>
     <button class="btn float" type="button" id="bDrop">Drop<kbd>X</kbd></button>
     <button class="btn float" type="button" id="bWatch" aria-pressed="false" title="Watch other strands (V)">Watch<kbd>V</kbd></button>
-    <button class="btn sm float" type="button" id="bLow" aria-pressed="false" aria-label="Low detail" title="Low detail">Lo</button>
     <button class="btn sm float" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
-    <button class="btn sm snd float" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button>
-    <input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden>
   </div>
+
+  <button class="menuBtn float" type="button" id="bMenu" aria-controls="menu" aria-expanded="false" aria-label="Settings" title="Settings"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <aside class="menu float" id="menu" aria-label="Settings" hidden>
+    <div class="ph"><h2>Settings</h2><button class="x" type="button" id="menuClose" aria-label="Close settings">&times;</button></div>
+    <div class="mrow"><span>Sound</span><button class="btn sm snd" type="button" id="bSnd" aria-pressed="false" aria-label="Sound" title="Sound: off (M)">&#9834;</button><input class="vol" type="range" id="sVol" min="0.1" max="1" step="0.05" aria-label="Volume" title="Volume" hidden></div>
+    <div class="mrow"><span id="gfxL">Graphics</span><div class="seg" role="group" aria-labelledby="gfxL"><button type="button" data-gfx="low">Low</button><button type="button" data-gfx="medium">Medium</button><button type="button" data-gfx="high">High</button></div></div>
+    <div class="mrow"><span id="txtL">Text size</span><div class="seg" role="group" aria-labelledby="txtL"><button type="button" data-txt="0.9" aria-label="Small">S</button><button type="button" data-txt="1" aria-label="Normal">M</button><button type="button" data-txt="1.15" aria-label="Large">L</button><button type="button" data-txt="1.3" aria-label="Extra large">XL</button></div></div>
+    <div class="mrow"><span id="handL">Hand (phone buttons)</span><div class="seg" role="group" aria-labelledby="handL"><button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>
+    <label class="mrow"><span>Colour-blind letters</span><input type="checkbox" id="mCb"></label>
+    <label class="mrow"><span>High contrast</span><input type="checkbox" id="mHc"></label>
+    <div class="mrow phoneOnly"><button class="btn" type="button" id="mWatch">Watch others</button><button class="btn" type="button" id="mPause">Pause</button></div>
+  </aside>
 
   <div class="lobbybar" id="lobbyBar" hidden><button class="btn go" type="button" id="bStart">Start game</button></div>
   <div class="coach float" id="coach" role="status" aria-live="polite" hidden><span class="n" id="coachN"></span><div><b id="coachT"></b><p id="coachX"></p><p class="note" id="coachNote"></p><p class="tip" id="coachTip" hidden></p></div><button class="alt" type="button" id="coachSkip">Skip</button></div>
@@ -1312,11 +1321,55 @@ function wireSoundPanel(){
    on a device that stays under about 22 frames a second for 5 seconds of play, it switches on by itself, once */
 const isLow = () => lowOn;
 /* low detail keeps the goo's outline (cheap now: drawn on the canvas, at half resolution) but drops its fill */
-function setLowDetail(low){ lowOn = !!low; RS.S.goo = low ? 'outline' : 'memFill'; RS.restyle('goo'); LENS.refresh(); MAP.setLow(low); $('bLow').setAttribute('aria-pressed', low); }
-$('bLow').addEventListener('click', () => {
-  const low = !isLow(); setLowDetail(low);
-  try { localStorage.setItem('soup2.low', low ? '1' : '0'); } catch(e){}
+function setLowDetail(low){ lowOn = !!low; RS.S.goo = low ? 'outline' : 'memFill'; RS.restyle('goo'); LENS.refresh(); MAP.setLow(low); syncMenu(); }
+/* ---------- the ☰ menu: sound, graphics, text size, hand, colour-blind letters, high contrast. Each choice is remembered
+   on this device (soup2.prefs; graphics also in soup2.low, as before) ---------- */
+const LENS_FULL = ['motes', 'eyepiece', 'grain', 'bokeh'], LENS_MED = ['motes', 'eyepiece'];
+const LENS_ASKED = new URLSearchParams(location.search).has('lens');
+const CB_COLS = {cA:'#56B4E9', cU:'#E69F00', cG:'#F0E442', cC:'#CC79A7'};   /* Okabe and Ito's colour-blind-safe set */
+const STD_COLS = {cA:RS.S.cA, cU:RS.S.cU, cG:RS.S.cG, cC:RS.S.cC};
+var prefs = {gfx:'high', txt:1, hand:'right', cb:false, hc:false};
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('soup2.prefs') || '{}')); if (localStorage.getItem('soup2.low') === '1') prefs.gfx = 'low'; } catch(e){}
+const savePrefs = () => { try { localStorage.setItem('soup2.prefs', JSON.stringify(prefs)); } catch(e){} };
+/* Graphics: Low is low detail (flat ground, outline-only goo, a lighter lens); Medium keeps the full map and strands but
+   drops the costlier lens effects (grain, bokeh); High is everything */
+function setGraphics(g, save){
+  prefs.gfx = g;
+  if (!LENS_ASKED) LENS.set(g === 'high' ? LENS_FULL : LENS_MED);
+  setLowDetail(g === 'low');
+  if (save){ savePrefs(); try { localStorage.setItem('soup2.low', g === 'low' ? '1' : '0'); } catch(e){} }
+}
+function applyPrefs(){
+  document.documentElement.style.setProperty('--text-k', prefs.txt);
+  document.documentElement.classList.toggle('hc', !!prefs.hc);
+  document.body.classList.toggle('lefty', prefs.hand === 'left');
+  Object.assign(RS.S, prefs.cb ? CB_COLS : STD_COLS); RS.restyle(); baseCols = null; readTokens();
+  applyLook(); syncMenu();
+}
+function syncMenu(){
+  for (const b of document.querySelectorAll('#menu [data-gfx]')) b.setAttribute('aria-pressed', b.dataset.gfx === (lowOn ? 'low' : prefs.gfx === 'low' ? 'medium' : prefs.gfx));
+  for (const b of document.querySelectorAll('#menu [data-txt]')) b.setAttribute('aria-pressed', +b.dataset.txt === +prefs.txt);
+  for (const b of document.querySelectorAll('#menu [data-hand]')) b.setAttribute('aria-pressed', b.dataset.hand === prefs.hand);
+  $('mCb').checked = !!prefs.cb; $('mHc').checked = !!prefs.hc;
+}
+function openMenu(on){
+  $('menu').hidden = !on; $('bMenu').setAttribute('aria-expanded', on);
+  if (on){ syncMenu(); syncSound(); $('menuClose').focus(); } else $('bMenu').focus();
+}
+$('bMenu').addEventListener('click', () => openMenu($('menu').hidden));
+$('menuClose').addEventListener('click', () => openMenu(false));
+$('menu').addEventListener('keydown', e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); openMenu(false); } });
+$('menu').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.gfx) setGraphics(b.dataset.gfx, true);
+  else if (b.dataset.txt){ prefs.txt = +b.dataset.txt; savePrefs(); applyPrefs(); }
+  else if (b.dataset.hand){ prefs.hand = b.dataset.hand; savePrefs(); applyPrefs(); }
+  else if (b.id === 'mWatch'){ openMenu(false); $('bWatch').click(); }
+  else if (b.id === 'mPause'){ openMenu(false); togglePause(); }
+  syncMenu();
 });
+$('mCb').addEventListener('change', e => { prefs.cb = e.target.checked; savePrefs(); applyPrefs(); });
+$('mHc').addEventListener('change', e => { prefs.hc = e.target.checked; savePrefs(); applyPrefs(); });
 let slowSecs = 0, autoLowDone = false;
 function watchSpeed(){
   if (autoLowDone || isLow()) return;
@@ -1325,7 +1378,7 @@ function watchSpeed(){
   const playing = net ? net.state === 'play' : sim.state === 'play';
   if (!playing || paused || document.hidden) return;
   slowSecs = (window.__fps || 60) < 22 ? slowSecs + 1 : 0;
-  if (slowSecs >= 5){ autoLowDone = true; setLowDetail(true); say('Switched to low detail to keep things smooth. The Lo button switches it back.'); }
+  if (slowSecs >= 5){ autoLowDone = true; setLowDetail(true); say('Switched to low graphics to keep things smooth. Graphics in the ☰ menu switches it back.'); }
 }
 /* ---------- the generated world's look ----------
    Two looks, Filled and Lines, each fully adjustable in ?dev (Map look) and remembered in this browser. The ◯ button
@@ -1358,8 +1411,10 @@ const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).j
 const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 let lookWorld = null;   /* whether the look settings last synced for the generated world (it has them) or the classic map */
 const lookVal = k => looks[looks.slot][k] != null ? looks[looks.slot][k] : MAP.LOOK_BASE[k];
+/* high contrast (☰ menu): stronger, brighter outlines and a brighter map, on top of the look (not saved into it) */
+const HC_LOOK = {line:1, lineW:1.6, lineFade:0, wallLine:2.2, bright:1.25};
 function applyLook(){
-  MAP.setWorldLook(looks[looks.slot]);
+  MAP.setWorldLook(typeof prefs !== 'undefined' && prefs.hc ? Object.assign({}, looks[looks.slot], HC_LOOK) : looks[looks.slot]);
   document.documentElement.style.setProperty('--vig-in', Math.round(lookVal('vig') * 100) + '%');
   try { localStorage.setItem('soup2.looks', JSON.stringify(looks)); } catch(e){}
 }
@@ -1607,9 +1662,9 @@ function start(){
   /* the lab's look, a little larger so strands read at game scale */
   RS.S.glyphSize = 4; RS.S.gooSize = 30; RS.restyle();
   readTokens(); buildList(); devSetup();
-  try { if (localStorage.getItem('soup2.low') === '1') setLowDetail(true); } catch(e){}
+  setGraphics(prefs.gfx, false);
   syncSound();
-  applyLook();
+  applyPrefs();
   if (net) $('bPause').hidden = true;   /* a shared room cannot pause */
   reset(); resize();
   if (LEARN_ROOM != null && !net) startLesson();
