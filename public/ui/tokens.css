@@ -1,0 +1,109 @@
+/* ui/tokens.css: every colour, size and shape the interface uses, in one place.
+
+   Change the look here. Or tune it live (?dev → Interface, or /lab/ui.html), then copy the result back in: the
+   knobs in ui/ui.js (SoupUI.KNOBS) each move one of the variables below, and "Copy as CSS" gives the lines to paste.
+
+   Three layers:
+     1. Knobs        a few numbers that a lot of things follow (size, roundness, outline weight, panel solidity)
+     2. Theme        what things are: text, panels, lines, the accent. Scripts read some of these for the canvas
+                     (readTokens in index.html), so names on the map and the minimap follow them too.
+     3. Scales       type sizes, corner radii, control heights, shadows, layers. Components use these, never raw values.
+   The world palette at the bottom is the map's, not the interface's: the canvas reads it once at start.
+
+   Rules: components.css and game.css use var(--…) for every colour and for anything on a scale below. A new value goes
+   here first (test/ui.mjs checks that every var() used is defined here). */
+
+:root{
+  color-scheme:dark;
+
+  /* ---------- 1. knobs ---------- */
+  --ui-zoom:1;            /* size of all floating interface: 1 as shipped, about 1.3 for a projector */
+  --round:1;              /* roundness: 1 as shipped, 0 for square corners */
+  --line-w:1px;           /* weight of the outlines on panels, buttons and fields */
+  --glass-op:86%;         /* how solid floating panels are over the soup (no blur: blur over a moving canvas is slow on Chromebooks) */
+  --edge-op:80%;          /* how strong their outlines are */
+  --shadow-a:.18;         /* how dark shadows are (0: none) */
+
+  /* ---------- 2. theme ---------- */
+  --field:#0D101C;        /* wells: fields, cards on a sheet */
+  --surface:#161A2C;      /* panels and sheets */
+  --ink:#E7E9F3;          /* text */
+  --muted:#9BA2BD;        /* quiet text */
+  --line:#2B3152;         /* outlines and dividers */
+  --stain:#AC97FF;        /* the accent: the main action, what is chosen, focus */
+  --stain-soft:#2A2550;   /* a quiet tint of the accent: pressed buttons, tags */
+  --warn:#F09A62;         /* mistakes and warnings */
+  --on-stain:var(--surface);  /* text on an accent fill */
+  /* the device's own fonts: nothing loads from other sites */
+  --font-display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:ui-monospace,'Cascadia Mono','Roboto Mono',Menlo,Consolas,monospace;
+
+  /* derived: follow the theme and the knobs */
+  --glass:color-mix(in srgb,var(--surface) var(--glass-op),transparent);
+  --edge:color-mix(in srgb,var(--line) var(--edge-op),transparent);
+
+  /* ---------- 3. scales ---------- */
+  /* type */
+  --fs-2xs:10px;          /* keys, tool-panel headings */
+  --fs-xs:11px;           /* tool panels, fine print, meta */
+  --fs-sm:12px;           /* notes, small labels */
+  --fs-md:13px;           /* most interface text: buttons, bars, panels */
+  --fs-lg:15px;           /* sheet text, headings in cards */
+  --fs-xl:16px;           /* page text, numbers in the HUD */
+  --fs-2xl:18px;          /* the clock, big choices */
+  --fs-3xl:20px;          /* sheet titles */
+  --fs-4xl:26px;          /* page titles */
+
+  /* corners: all follow --round */
+  --r-pill:calc(99px * var(--round));  /* buttons, bars, the HUD */
+  --r-lg:calc(12px * var(--round));    /* panels, sheets, the coach */
+  --r-md:calc(10px * var(--round));    /* cards: the tracker, start choices, tool panel, codon tiles */
+  --r-sm:calc(8px * var(--round));     /* rows, fields, the toast */
+  --r-xs:calc(6px * var(--round));     /* small icon buttons */
+  --r-2xs:calc(4px * var(--round));    /* letter slots, keys, swatches */
+
+  /* control heights */
+  --ctl:36px;             /* buttons in the action bar and on sheets */
+  --ctl-sm:32px;          /* buttons inside bars, the Recipes button */
+  --ctl-xs:24px;          /* buttons in tool panels */
+
+  /* placement */
+  --gap-edge:10px;        /* how far floating pieces sit from the screen's edges */
+
+  /* shadows: all follow --shadow-a */
+  --shadow-float:0 2px 10px rgb(0 0 0 / var(--shadow-a));               /* floating pieces over the soup */
+  --shadow-sheet:0 8px 30px rgb(0 0 0 / calc(var(--shadow-a) * 1.4));   /* sheets */
+  --shadow-lift:0 2px 10px rgb(0 0 0 / calc(var(--shadow-a) * 1.4));    /* a button standing alone over the soup */
+  --shadow-pop:0 4px 18px rgb(0 0 0 / calc(var(--shadow-a) * 2));       /* things that ask for attention */
+
+  /* layers */
+  --z-tools:3;            /* the ?dev panel */
+  --z-bars:4;             /* lobby, watch and coach bars */
+  --z-overlay:5;          /* start, join and end sheets */
+  --z-alert:6;            /* "new version ready" */
+
+  /* ---------- world palette (the map's colours; the canvas reads these once, in readTokens) ---------- */
+  --pond:#080A14;         /* the soup's own background; also text on letter badges */
+  /* the letters: the game sets these at start from rna-strand.js (S.cA, cU, cG, cC, tunable in ?dev), so change them there;
+     these copies keep pages that don't load the game (the labs) in step */
+  --base-a:#3ddc97; --base-u:#ff5a6e; --base-g:#ffc93c; --base-c:#4da3ff;
+  --vent:#E0703C; --sun:#E3C54A; --flow:#3E5F8F;
+  --ice:#173247; --ice-edge:#86CBEC; --mg:#6F9A5C;
+  --p1:#9FB0D4; --p2:#E58DBB; --p3:#6CCAD3; --p4:#C9A98C; --p5:#E7A35E; --p6:#A9D36E; --p7:#F08A7C; --p8:#C9C38A; --p9:#D39BDE;
+  --h1:#5EEAD4; --h2:#FB923C; --h3:#60A5FA; --h4:#F472B6; --h5:#A3E635; --h6:#C084FC; --h7:#FBBF24; --h8:#22D3EE; --h9:#FB7185; --h10:#4ADE80; --h11:#A78BFA; --h12:#FDE047;
+}
+
+/* A light theme, kept from the first version (brightfield, like a slide under a microscope). Nothing switches to it
+   yet: <html data-theme="light"> would. Everything derived above follows it. */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --field:#ECEEF4; --surface:#F9FAFC; --ink:#1D2136; --muted:#596079; --line:#D2D6E2;
+  --stain:#5A3EC8; --stain-soft:#E6E0FB; --warn:#B4501A;
+  --pond:#FCFCFE;
+  --base-a:#17805A; --base-u:#C23548; --base-g:#946200; --base-c:#1C68BD;
+  --vent:#E0703C; --sun:#D9B21C; --flow:#7FA7D9;
+  --ice:#D6ECF7; --ice-edge:#4F90B8; --mg:#7FA36C;
+  --p1:#5B6B8C; --p2:#9A4577; --p3:#2C7F88; --p4:#7B5B45; --p5:#A8641F; --p6:#5B8A2A; --p7:#B8483A; --p8:#7D7740; --p9:#8E4E9E;
+  --h1:#0F8F8F; --h2:#C2410C; --h3:#2563EB; --h4:#B4237A; --h5:#4D7C0F; --h6:#9333EA; --h7:#B45309; --h8:#0E7490; --h9:#BE123C; --h10:#15803D; --h11:#7C3AED; --h12:#A16207;
+}
