@@ -1,7 +1,7 @@
 {
   "name": "rna-game",
   "version": "1.0.0",
-  "description": "RNA Soup: a classroom multiplayer game about the RNA world (rna.game)",
+  "description": "RNA Game: a classroom multiplayer game about the RNA world (rna.game)",
   "directories": {
     "test": "test"
   },

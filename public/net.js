@@ -1,4 +1,4 @@
-/* RNA Strand Soup: the multiplayer client.
+/* RNA Game: the multiplayer client.
    A room on the server runs the game; this keeps a mirror of what is near you and shows it smoothly.
    - Other strands and fragments are drawn about 0.1 s in the past, blended between the server's snapshots.
    - Your own strand is predicted here with the same steering the server uses, so it answers the pointer at once,

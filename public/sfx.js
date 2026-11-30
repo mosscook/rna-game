@@ -1,4 +1,4 @@
-/* RNA Strand Soup: sound effects. No audio files: every sound is a few lines of arithmetic, rendered once into a small
+/* RNA Game: sound effects. No audio files: every sound is a few lines of arithmetic, rendered once into a small
    buffer the first time sound is switched on, and played back as a one-shot (the cheapest thing Web Audio can do).
 
    Three parts, top to bottom:

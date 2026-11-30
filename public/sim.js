@@ -1,4 +1,4 @@
-/* RNA Strand Soup: the game itself, with no drawing and no page.
+/* RNA Game: the game itself, with no drawing and no page.
    The browser runs one for single-player and draws it; a server room (a Cloudflare Durable Object) runs one
    for everyone in the room and sends each player what is near them.
 

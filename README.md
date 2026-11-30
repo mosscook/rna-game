@@ -1,4 +1,4 @@
-# rna.game
+# RNA Game (rna.game)
 
 A classroom multiplayer game about the RNA world. Each player is an early RNA strand in a primordial
 tide pool: collect nucleotides, fold them into working structures, and finish the round with the most
@@ -238,7 +238,7 @@ Press **Watch** (or V) to follow other strands: ◀ ▶ (or the arrow keys) move
 
 ## How it works
 
-- **`public/`**: the game page. It's the same code as the RNA Strand Soup prototype.
+- **`public/`**: the game page. It's the same code as the prototype, which was called RNA Strand Soup.
   - `segments.js` lists every segment type (Mover, Cleaver and the rest): recipe, shape, what it does, its recipe card, and how bots weigh it.
   - `biomes.js` lists the ground types, the named places, and the regions that build the map.
   - `sim.js` runs the game itself.

@@ -1,4 +1,4 @@
-/* One room of RNA Soup: a Cloudflare Durable Object.
+/* One room of RNA Game: a Cloudflare Durable Object.
    Everyone who opens rna.game/<name> reaches the same object. It runs the one true copy of the game
    (the same sim.js the browser uses for single-player) and sends each player what is near them,
    in the format public/net.js reads.

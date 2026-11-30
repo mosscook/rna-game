@@ -1,4 +1,4 @@
-/* RNA Strand Soup: the microscope look. Browser only; nothing here changes the game.
+/* RNA Game: the microscope look. Browser only; nothing here changes the game.
    Every effect is optional and chosen to be cheap on a Chromebook:
      vignette  'soft' (light falls off toward the corners) or 'eyepiece' (a round field of view, corners dark).
                A CSS gradient on a layer that never changes, so the compositor draws it for free after the first frame.

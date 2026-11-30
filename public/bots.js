@@ -1,4 +1,4 @@
-/* RNA Strand Soup: bot minds.
+/* RNA Game: bot minds.
    No fixed archetypes. Each bot is born with a mix of traits, a skill level, its own tastes in recipes
    and a home region. Every fraction of a second it looks around (letters, rivals, fragments, warnings,
    craters, the tide), updates its moods (anger, fear, boredom), plans which recipe to build next, and

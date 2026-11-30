@@ -1,4 +1,4 @@
-/* RNA Strand Soup: world generator, lab steps 1-3, founded by meteor impacts. Zones, deep channels, the lagoon's ring mounds with doorways,
+/* RNA Game: world generator, lab steps 1-3, founded by meteor impacts. Zones, deep channels, the lagoon's ring mounds with doorways,
    letter seeding and spawns, as one elevation field E (0 bottomless .. 1 surface; above 0.86 is a wall) on a grid.
 
    Only basic arithmetic (+ - * /, Math.floor, Math.sqrt, Math.imul), never Math.sin/cos/exp/atan2: those may differ
