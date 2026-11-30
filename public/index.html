@@ -4,11 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>RNA Strand Soup v2</title>
-<!-- the favicon: one G, as drawn on the map (picked 30 Nov 2026). favicon.ico (16 and 32) is for browsers that ask for it
-     anyway; the home-screen icon is full bleed, as the phone rounds its corners -->
+<!-- the icons: one G, as drawn on the map (picked 30 Nov 2026). favicon.svg first, favicon-32.png and favicon.ico (16
+     and 32) for browsers that want those; apple-touch-icon (180) for iPhone and iPad home screens, full bleed as iOS rounds
+     the corners; site.webmanifest (192, 512, and a maskable 512 with the G inside the middle 70%) for Android and
+     installed apps; mask-icon for Safari's pinned tabs; mstile + browserconfig for Windows tiles. The names in these lines
+     and in the manifest are the working name: change them with the title -->
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="mask-icon" href="/mask-icon.svg" color="#ffc93c">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#080A14">
+<meta name="application-name" content="RNA Strand Soup">
+<meta name="apple-mobile-web-app-title" content="RNA Soup">
+<meta name="msapplication-TileColor" content="#080A14">
+<meta name="msapplication-config" content="/browserconfig.xml">
 <!-- the interface: tokens (every colour and size), shared pieces, then this screen's layout. ui.js puts back any
      knobs moved in ?dev → Interface before the first paint. See "Interface" in the README. -->
 <link rel="stylesheet" href="ui/tokens.css">
