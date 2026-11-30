@@ -790,31 +790,62 @@ function drawOver(g, camX, camY, vw, vh, t){
     g.globalAlpha = 0.14 + 0.06 * th; g.fillStyle = '#ff4a2a'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, TAU); g.fill();
     g.globalAlpha = 0.75 + 0.2 * th; g.strokeStyle = '#ff6a3c'; g.lineWidth = LWm; g.stroke(); g.globalAlpha = 1;
   }
-  /* geysers: steam, bubbling, then a burst */
-  /* geysers: a vent in the hot-spring floor with bubbles rising from it, faster as the burst nears. While it bubbles, a
-     dotted arc shows where it will throw whatever sits on it; then the burst */
+  /* geysers: a vent in the hot-spring floor. Idle, a slow stream of bubbles rises from it to the surface, so it can be
+     found. Its timing is telegraphed: about 2.5 s before the burst the bubbles quicken (the end of 'wait'), then, while it
+     builds ('bubble', 1.6 s), a column of water climbs from the vent toward the surface and a swelling dome churns there;
+     the burst ('burst', 0.7 s) is a jet that breaks the surface and throws spray up toward the eye (a negative depth, so
+     it rises above the water in the parallax) and out, falling back as a splash. No ring and no aim line. Drawing only:
+     the timing is the map's, unchanged */
   for (const q of geysers){
-    if (!seen(q.x, q.y, q.r + 60, camX, camY, vw, vh) && !(q.phase === 'bubble' && q.to)) continue;
+    if (!seen(q.x, q.y, q.r + 80, camX, camY, vw, vh)) continue;
     const bub = q.phase === 'bubble', bur = q.phase === 'burst';
-    const v = proj(q.x, q.y, par.top * 0.6);
-    g.globalAlpha = 0.8; g.fillStyle = '#0a1616'; g.beginPath(); g.arc(v.x, v.y, q.r * 0.28 * v.z, 0, TAU); g.fill();
-    g.globalAlpha = 0.55; g.strokeStyle = '#bfeeea'; g.lineWidth = LWm; g.stroke();
-    const rate = bub ? 2.4 : bur ? 0 : 0.5, nb = bub ? 9 : 4;
-    for (let k = 0; k < nb && !bur; k++){
-      const u = (t * rate + hash(k, 3)) % 1, a = hash(k, 9) * TAU + t * 0.3, d = q.r * 0.25 * hash(k, 5) * (0.4 + u);
-      const p2 = proj(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, par.top * 0.6 * (1 - u));
-      g.globalAlpha = 0.65 * Math.sin(Math.PI * u); g.strokeStyle = '#e6fbf8'; g.lineWidth = LWm; g.beginPath(); g.arc(p2.x, p2.y, 3 + 4 * u, 0, TAU); g.stroke();
+    const pre = q.phase === 'wait' ? Math.max(0, 1 - q.t / 2.5) : bub ? 1 : 0;   /* the quickening before the build */
+    const b = bub ? 1 - q.t / 1.6 : bur ? 1 : 0, u = bur ? 1 - q.t / 0.7 : 0;
+    const vd = Math.max(par.top * 0.35, depthAt(q.x, q.y)), v = proj(q.x, q.y, vd);
+    /* the vent's mouth, on the floor */
+    g.globalAlpha = 0.8; g.fillStyle = '#0a1616'; g.beginPath(); g.arc(v.x, v.y, q.r * 0.22 * v.z, 0, TAU); g.fill();
+    g.globalAlpha = 0.2 + 0.5 * b; g.strokeStyle = '#bfeeea'; g.lineWidth = LWm; g.stroke();
+    /* bubbles, vent to surface: a few, slow, idle; more and faster as the burst nears; none while it bursts */
+    const nb = Math.round(5 + 5 * pre + 8 * b), rate = 0.45 + 1.2 * pre + 2.4 * b;
+    if (!bur) for (let k = 0; k < nb; k++){
+      const w = (t * rate * (0.8 + 0.4 * hash(k, 7)) + hash(k, 3)) % 1, a = hash(k, 9) * TAU + t * 0.4;
+      const d = q.r * 0.2 * hash(k, 5) * (0.3 + w) * (1 + 0.6 * b), p2 = proj(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, vd * (1 - w));
+      g.globalAlpha = (0.5 + 0.25 * pre) * Math.sin(Math.PI * w); g.strokeStyle = '#e6fbf8'; g.lineWidth = LWm;
+      g.beginPath(); g.arc(p2.x, p2.y, (2.5 + 4 * w) * p2.z, 0, TAU); g.stroke();
     }
-    g.globalAlpha = bub ? 0.4 + 0.3 * Math.sin(t * 16) : 0.22; g.strokeStyle = '#d8f4f2'; g.lineWidth = LWm; g.setLineDash(bub ? [] : [6, 10]);
-    g.beginPath(); g.arc(q.x, q.y, q.r * 0.75, 0, TAU); g.stroke(); g.setLineDash([]);
-    if (bub && q.to){
-      /* where it throws you: an arc bowed to one side, dots marching along it */
-      const dx = q.to.x - q.x, dy = q.to.y - q.y, L = Math.hypot(dx, dy) || 1, mx = (q.x + q.to.x) / 2 - dy / L * L * 0.25, my = (q.y + q.to.y) / 2 + dx / L * L * 0.25;
-      g.globalAlpha = 0.55; g.strokeStyle = '#d8f4f2'; g.lineWidth = LWm; g.setLineDash([2, 14]); g.lineDashOffset = -t * 40; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(q.x, q.y); g.quadraticCurveTo(mx, my, q.to.x, q.to.y); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt';
-      g.globalAlpha = 0.5; g.beginPath(); g.arc(q.to.x, q.to.y, 40, 0, TAU); g.stroke();
+    /* the build: the column climbs from the vent toward the surface, and a dome swells and churns where it will break */
+    if (bub || bur){
+      const top = proj(q.x, q.y, vd * (1 - (bur ? 1 : b * b)));
+      const fade = bur ? 1 - u * u : 1;
+      g.lineCap = 'round'; g.strokeStyle = '#e6fbf8';
+      g.globalAlpha = (0.18 + 0.12 * b) * fade; g.lineWidth = q.r * 0.18 * v.z;   /* the column's body: an exception to the line width */
+      g.beginPath(); g.moveTo(v.x, v.y); g.lineTo(top.x, top.y); g.stroke();
+      g.globalAlpha = 0.7 * fade; g.lineWidth = LWm; g.stroke(); g.lineCap = 'butt';
+      if (bub){
+        const dr = q.r * (0.12 + 0.3 * b) * (1 + 0.08 * Math.sin(t * 22));
+        g.globalAlpha = 0.1 + 0.18 * b; g.fillStyle = '#e6fbf8'; g.beginPath(); g.arc(q.x, q.y, dr, 0, TAU); g.fill();
+        g.globalAlpha = 0.35 + 0.35 * b; g.strokeStyle = '#e6fbf8'; g.lineWidth = LWm; g.beginPath();
+        for (let k = 0; k <= 24; k++){ const a = k / 24 * TAU, rr = dr * (1 + 0.12 * Math.sin(a * 5 + t * 14)); k ? g.lineTo(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr) : g.moveTo(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr); }
+        g.stroke();
+      }
     }
-    if (bur){ const u = 1 - q.t / 0.7; g.globalAlpha = 0.6 * (1 - u); g.strokeStyle = '#e8fbfa'; g.lineWidth = LWm; g.beginPath(); g.arc(q.x, q.y, q.r * (0.5 + 0.9 * u), 0, TAU); g.stroke(); g.fillStyle = '#e8fbfa'; g.globalAlpha = 0.25 * (1 - u); g.fill(); }
+    /* the burst: spray thrown up out of the water and outward, falling back; a splash spreads on the surface */
+    if (bur){
+      const H = par.P > 0 ? Math.min(0.45 / par.P, par.top * 0.8 + 0.6) : 0;
+      for (let k = 0; k < 22; k++){
+        const a = hash(k, 21) * TAU, sp = 0.4 + 0.6 * hash(k, 22), uu = Math.min(1, u * (1.1 + 0.4 * hash(k, 23)));
+        const d = q.r * 1.3 * sp * uu, h = -H * sp * Math.sin(Math.PI * uu), p2 = proj(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, h);
+        g.globalAlpha = 0.95 * (1 - uu * uu); g.fillStyle = '#eefcfa'; g.beginPath(); g.arc(p2.x, p2.y, (2 + 2.5 * hash(k, 24)) * p2.z, 0, TAU); g.fill();
+      }
+      /* the jet above the water: a plume of puffs from the surface up to its crown, rising and then sinking back */
+      const ch = H * Math.sin(Math.PI * Math.min(1, u * 1.4));
+      for (let k = 0; k < 5; k++){
+        const f = k / 4, c = proj(q.x, q.y, -ch * f), cr = q.r * (0.09 + 0.07 * f) * c.z;
+        g.globalAlpha = 0.3 * (1 - u); g.fillStyle = '#eefcfa'; g.beginPath(); g.arc(c.x, c.y, cr, 0, TAU); g.fill();
+        g.globalAlpha = 0.85 * (1 - u); g.strokeStyle = '#eefcfa'; g.lineWidth = LWm; g.stroke();
+      }
+      g.globalAlpha = 0.6 * (1 - u); g.strokeStyle = '#e8fbfa'; g.lineWidth = LWm; g.beginPath(); g.arc(q.x, q.y, q.r * (0.35 + 0.9 * u), 0, TAU); g.stroke();
+    }
     g.globalAlpha = 1;
   }
   /* the mending ice (the high ice veins, K.BRINE): a quiet cold shimmer, so where healing happens can be read at a
