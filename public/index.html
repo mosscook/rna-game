@@ -71,7 +71,7 @@
   <div class="acts" role="toolbar" aria-label="Actions">
     <button class="btn float" type="button" id="bFold">Fold<kbd>Space</kbd></button>
     <button class="btn float" type="button" id="bDrop">Drop<kbd>X</kbd></button>
-    <button class="btn float" type="button" id="bWatch" aria-pressed="false" title="Watch other strands (V)">Watch<kbd>V</kbd></button>
+    <button class="btn float" type="button" id="bWatch" title="Watch other strands (V)">Watch<kbd>V</kbd></button>
     <button class="btn sm float" type="button" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (P)">&#10073;&#10073;</button>
   </div>
 
@@ -86,7 +86,6 @@
     <select class="btn" id="wMode" aria-label="Who to follow" title="Follow: stay on this strand. Tour: the next one every 15 seconds. Leader: whoever is in 1st place">
       <option value="follow">Follow</option><option value="tour">Tour</option><option value="leader">Leader</option></select>
     <button class="btn sm" type="button" id="wMap" aria-pressed="false" aria-label="Whole map" title="Whole map (G)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
-    <button class="btn sm" type="button" id="wStop" aria-label="Stop watching" title="Back to your strand (V)">&times;</button>
     <button class="btn go play" type="button" id="wPlay" hidden title="Join the round with a new strand">Play</button>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
@@ -210,7 +209,9 @@ function watch(p){
   if (net) net.spectate(watchId, fullMap);
   camT = null;   /* jump straight there */
   $('watchBar').hidden = watchId == null;
-  $('bWatch').setAttribute('aria-pressed', watchId != null);
+  /* while spectating, the Watch button turns into Play: back to your own strand (V or Esc too) */
+  { const b = $('bWatch'), on = watchId != null; b.classList.toggle('go', on); b.firstChild.textContent = on ? 'Play' : 'Watch';
+    b.title = on ? 'Back to your strand (V)' : 'Watch other strands (V)'; }
   if (watchId != null && panelOpen) openPanel(false);
   uiDirty = true; renderWatch();
 }
@@ -219,7 +220,7 @@ function cycle(d){
   const i = list.findIndex(p => p.id === watchId);
   watch(list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length]);
 }
-function stopWatching(){ if (watchOnly) return; tour = false; $('wTour').setAttribute('aria-pressed', 'false'); watch(null); }
+function stopWatching(){ if (watchOnly) return; setWatchMode('follow'); watch(null); }
 /* who the camera follows while spectating: this strand (follow), the next every 15 s (tour), or 1st place (leader) */
 function setWatchMode(m){ tour = m === 'tour'; leader = m === 'leader'; tourT = 0; leaderT = 1; $('wMode').value = tour ? 'tour' : leader ? 'leader' : 'follow'; }
 function setTour(on){ setWatchMode(on ? 'tour' : 'follow'); }
@@ -671,7 +672,7 @@ $('coachSkip').addEventListener('click', () => {
 });
 function watchRoom(){
   watchOnly = true; setTour(true);
-  for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec', 'wStop']) $(id).hidden = true;
+  for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec']) $(id).hidden = true;
   $('wPlay').hidden = false;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   net.connect(`${proto}//${location.host}/ws/${ROOM}`, null, {watch:true});
@@ -723,7 +724,7 @@ function playFromWatching(){
   if (!net || !watchOnly){ stopWatching(); return; }
   net.close(); watchOnly = false; fullMap = false; $('wMap').setAttribute('aria-pressed', 'false');
   setWatchMode('follow'); watch(null);
-  for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec', 'wStop']) $(id).hidden = false;
+  for (const id of ['bFold', 'bDrop', 'bWatch', 'bRec']) $(id).hidden = false;
   $('wPlay').hidden = true;
   if (SPECTATE){ const q = new URLSearchParams(location.search); q.delete('spectate'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
   showJoin();
@@ -1812,7 +1813,6 @@ $('wNext').addEventListener('click', () => { setTour(false); cycle(1); });
 $('wMode').addEventListener('change', e => setWatchMode(e.target.value));
 $('wPlay').addEventListener('click', playFromWatching);
 $('wMap').addEventListener('click', () => setFullMap(!fullMap));
-$('wStop').addEventListener('click', stopWatching);
 $('trk').addEventListener('click', () => openPanel(true));
 $('bClose').addEventListener('click', () => openPanel(false));
 $('bFold').addEventListener('click', () => { if (world.state === 'play' && me && !doFold(me)) say('Nothing to fold yet.'); });
