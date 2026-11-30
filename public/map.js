@@ -74,6 +74,7 @@ let world = null, surf = null, worldHash = 0;
    lineW    ×      its width, times THE line width (tokens.css --line-w, 2px on screen at normal zoom): keep it 1
    lineFade 0..1   how much the outlines dim with depth (0: every line equally bright)
    wall     0..1   the least brightness walls keep, so they read as solid even with no fill
+   wallLine 0..2   how much brighter the wall's edge is (toward white); it is as wide as every other line
    deep     [r,g,b] the colour of the black depths, and of the ground where fill is 0
    colours  {place: [r,g,b]} each place's colour (missing ones use worldgen's) */
 const LOOK_BASE = {vig:0.56, edgeFade:480, darkFill:0.3, fill:1, depth:1, line:0, lineW:1, lineFade:0.5, wall:0, wallLine:1, hueShift:0, gap:0, layers:3, gapCurve:1, sides:3, sideDark:0.6, bright:1, sat:1, deep:[3, 5, 7], colours:{}, coloursLow:{}};
@@ -494,9 +495,9 @@ function worldChunkJob(kx, ky){
       const mm = lineM[k], t = a > 1 ? 1 : a, cc = bandCol(k);
       r += (cc[0] * mm - r) * t; gg += (cc[1] * mm - gg) * t; b += (cc[2] * mm - b) * t;
     }
-    /* the wall's edge, where swimming stops: wider, at full brightness and lifted toward white by wallLine, even in a
-       filled look. At 0 it is drawn like the other outlines */
-    if (top === 0){ const la = Math.max(lineA, Math.min(1, wl) * 0.9), a = (1 - Math.abs(e - T[0]) / (grad * lw * (1 + 0.6 * wl))) * la;
+    /* the wall's edge, where swimming stops: as wide as every other line (THE line width), only brighter: at full
+       brightness and lifted toward white by wallLine, even in a filled look. At 0 it is drawn like the other outlines */
+    if (top === 0){ const la = Math.max(lineA, Math.min(1, wl) * 0.9), a = (1 - Math.abs(e - T[0]) / (grad * lw)) * la;
       if (a > 0){
         const t = a > 1 ? 1 : a, mm = wl > 0 ? 1 : lineM[0], wh = Math.min(0.6, 0.3 * wl);
         const tr = col[0] * mm + (255 - col[0] * mm) * wh, tg = col[1] * mm + (255 - col[1] * mm) * wh, tb = col[2] * mm + (255 - col[2] * mm) * wh;

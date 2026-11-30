@@ -782,16 +782,17 @@ const olCan = document.createElement('canvas'), olCtx = olCan.getContext('2d');
    baseOp     0..1  the letters' opacity               stemW     ×  the stems' width, times THE line width
    dotSize    ×     the letters' dots (the drawing only: spacing and folding stay as they are)
    spine, gooCol  colours ('' uses the interface's --spine and --goo) */
-const STRAND_BASE = {outlineOp:1, outlineW:1, outlineRes:0.6, gooOp:0.2, gooSize:30, goo:'memFill', gooCover:'all',
+const STRAND_BASE = {outlineOp:0.5, outlineW:1, outlineRes:0.6, gooOp:0.2, gooSize:30, goo:'memFill', gooCover:'all',
   spineOp:1, spineW:1, backbone:'wire', baseOp:1, stemW:1, dotSize:1, spine:'', gooCol:''};
 let strandLook = Object.assign({}, STRAND_BASE);
-try { const v = JSON.parse(localStorage.getItem('soup2.strand') || 'null'); if (v) strandLook = Object.assign({}, STRAND_BASE, v); } catch(e){}
+/* stored: only what differs from STRAND_BASE (v2), so a new default reaches every device that never moved that slider */
+try { const v = JSON.parse(localStorage.getItem('soup2.strand') || 'null'); if (v && v.v === 2) strandLook = Object.assign({}, STRAND_BASE, v.set); } catch(e){}
 const SL = k => strandLook[k] ?? STRAND_BASE[k];
 function applyStrandLook(save){
   const S = RS.S; S.gooOpacity = SL('gooOp'); S.gooSize = SL('gooSize'); S.gooCover = SL('gooCover'); S.backbone = SL('backbone');
   S.goo = typeof lowOn !== 'undefined' && lowOn && SL('goo') !== 'off' ? 'outline' : SL('goo');
   RS.restyle('goo'); defaultGoo = defaultSpine = null;
-  if (save) try { localStorage.setItem('soup2.strand', JSON.stringify(strandLook)); } catch(e){}
+  if (save) try { localStorage.setItem('soup2.strand', JSON.stringify({v:2, set:strandChanged()})); } catch(e){}
 }
 let defaultGoo = null;
 /* a polyline through nodes lo..hi (from the head when lo is 0), added to path q */
@@ -1546,7 +1547,7 @@ function applyLook(){
   try { localStorage.setItem('soup2.looks', JSON.stringify(looks)); } catch(e){}
 }
 const toggleLook = () => { if (!MAP.world) return; looks.slot = looks.slot === 'filled' ? 'lines' : 'filled'; applyLook(); syncLookPanel(); };
-const LOOK_SLIDERS = [['vig', 'Vignette (lower = bigger)', 0.2, 0.9, 0.01], ['edgeFade', 'Map edge fade (px)', 0, 1200, 20], ['darkFill', 'Strand dark fill', 0, 0.8, 0.02], ['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
+const LOOK_SLIDERS = [['vig', 'Vignette (lower = bigger)', 0.2, 0.9, 0.01], ['edgeFade', 'Map edge fade (px)', 0, 1200, 20], ['darkFill', 'Strand dark fill', 0, 0.8, 0.02], ['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline brightness', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
 function lookPanel(){
   return `<div class="row">${Object.entries(LOOK_SLOTS).map(([k, t]) => `<button class="btn" type="button" data-slot="${k}">${t}</button>`).join('')}<span class="note">editing this look · ◯ / O switches</span></div>`
     + `<div class="row">${Object.keys(LOOK_PRESETS).map(k => `<button class="btn" type="button" data-preset="${k}">${k}</button>`).join('')}</div>`
