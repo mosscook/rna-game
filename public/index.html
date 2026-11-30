@@ -26,7 +26,7 @@
     <div class="mrow"><span id="handL">Hand (phone buttons)</span><div class="seg" role="group" aria-labelledby="handL"><button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>
     <label class="mrow"><span>Colour-blind letters</span><input type="checkbox" id="mCb"></label>
     <label class="mrow"><span>High contrast</span><input type="checkbox" id="mHc"></label>
-    <div class="mrow phoneOnly"><button class="btn" type="button" id="mWatch">Watch others</button><button class="btn" type="button" id="mPause">Pause</button></div>
+    <div class="mrow phoneOnly"><button class="btn" type="button" id="mnWatch">Watch others</button><button class="btn" type="button" id="mPause">Pause</button></div>
   </aside>
 
   <div class="hud float" aria-live="off"><b id="time">5:00</b><span class="sc" hidden><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
@@ -1492,7 +1492,7 @@ $('menu').addEventListener('click', e => {
   if (b.dataset.gfx) setGraphics(b.dataset.gfx, true);
   else if (b.dataset.txt){ prefs.txt = +b.dataset.txt; savePrefs(); applyPrefs(); }
   else if (b.dataset.hand){ prefs.hand = b.dataset.hand; savePrefs(); applyPrefs(); }
-  else if (b.id === 'mWatch'){ openMenu(false); $('bWatch').click(); }
+  else if (b.id === 'mnWatch'){ openMenu(false); $('bWatch').click(); }
   else if (b.id === 'mPause'){ openMenu(false); togglePause(); }
   syncMenu();
 });
