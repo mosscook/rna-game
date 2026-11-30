@@ -56,11 +56,26 @@ export default {
       /* one spelling per room: rna.game/Period3/ and rna.game/r/period3 both go to rna.game/period3 */
       if (url.pathname !== '/' + room){ url.pathname = '/' + room; return Response.redirect(url.toString(), 301); }
       const res = await env.ASSETS.fetch(new Request(new URL('/', url), req));
-      return new Response(res.body, {status:res.status, headers:noStore(res.headers)});
+      return roomMeta(new Response(res.body, {status:res.status, headers:noStore(res.headers)}), room);
     }
 
     return env.ASSETS.fetch(req);
   }
 };
 
+/* a room's page names the room, in the tab and in link previews (chat apps and classroom sites read these without
+   running the page): title "RNA Game: Period3", the description, and og:url. Room names are only letters, numbers and
+   dashes, so they need no escaping */
+function roomMeta(res, room){
+  const nice = room[0].toUpperCase() + room.slice(1), title = `RNA Game: ${nice}`;
+  const desc = `Join the room ${nice} on RNA Game, a classroom multiplayer game about the RNA world.`;
+  const set = (attr, value) => ({element(e){ e.setAttribute(attr, value); }});
+  return new HTMLRewriter()
+    .on('title', {element(e){ e.setInnerContent(title); }})
+    .on('meta[property="og:title"]', set('content', title))
+    .on('meta[name="description"]', set('content', desc))
+    .on('meta[property="og:description"]', set('content', desc))
+    .on('meta[property="og:url"]', set('content', `https://rna.game/${room}`))
+    .transform(res);
+}
 function noStore(h){ const out = new Headers(h); out.set('Cache-Control', 'no-cache'); return out; }

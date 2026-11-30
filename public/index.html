@@ -19,6 +19,16 @@
 <meta name="apple-mobile-web-app-title" content="RNA Game">
 <meta name="msapplication-TileColor" content="#080A14">
 <meta name="msapplication-config" content="/browserconfig.xml">
+<!-- link previews. On a room's page the Worker rewrites the title, description and og:url to name the room
+     (src/worker.js, roomMeta). og:image is the app icon until the share image is made -->
+<meta name="description" content="A classroom multiplayer game about the RNA world. Swim, collect the four letters of RNA and fold them into working parts.">
+<meta property="og:site_name" content="RNA Game">
+<meta property="og:type" content="website">
+<meta property="og:title" content="RNA Game">
+<meta property="og:description" content="A classroom multiplayer game about the RNA world. Swim, collect the four letters of RNA and fold them into working parts.">
+<meta property="og:url" content="https://rna.game/">
+<meta property="og:image" content="https://rna.game/icon-512.png">
+<meta name="twitter:card" content="summary">
 <!-- the interface: tokens (every colour and size), shared pieces, then this screen's layout. ui.js puts back any
      knobs moved in ?dev → Interface before the first paint. See "Interface" in the README. -->
 <link rel="stylesheet" href="ui/tokens.css">
