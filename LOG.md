@@ -65,3 +65,46 @@ Those runs opened PRs; the loop no longer does (PROGRAM.md changed 29 Nov). Base
 - **Lift the Cleaver** (42–45% on every branch, now the lowest share). Its recipe (10 letters) is no dearer than Membrane's, so the gap is taste or payoff, not price. A segment-side lever: a longer reach (`hitR` 13 → 16) or a shorter rest, paired with something for caution (run 7 found that helping cutters costs caution).
 - **Traits on Joiner 9**: opportunism drops to 5.8 once the cheap Joiner is gone. The Detector's `likedBy` includes opportunism but its fragment-finding is only useful with a Joiner; a cheaper Detector didn't help them. Look at what else opportunists build.
 - The Self-cutter is still unused (0.3–0.6%). Its job is a design call for Moss (see the summary).
+
+## 2026-11-30 — run 11 (scheduled)
+
+**Baseline (main @ 602b378, world 0.7, seeds 1000–1079): index 77.9** (traits 0.19, homes 0.26, segments 0.29, one-use 0.25). Main changed since run 10 (terrain back to the pre-29 Nov defaults, environment effects), so this is a new baseline. The Joiner 9-letter change is still not on main.
+
+- Winner / median 20.6 / 11.8, ties for first 10%.
+- Core shares: Joiner 65%, Membrane 50%, Detector 50%, Cleaver 46%. Joiner is still the most common first segment (34%); 5.3 joins per round.
+- Repairer used by 22% of bots, Self-cutter 0.4%: the one-use part is all Self-cutter.
+- Traits are the tightest yet (0.19): greed and patience lead (5.3), caution trails (5.8).
+- Homes: ice is now the best home (11.8 average, 18% wins) against 10.0–10.3 elsewhere. Run 10 had ice last; the terrain revert flipped it.
+
+### Improved
+- None this run.
+
+### Not improved
+- **Joiner recipe 7 → 9 letters** (core GGA → GGAGA; retest of run 10's improved change on the new main). **No clear change**: 77.9 → 82.0, +4.1 (−2.4 to 9.6).
+  - The segment part does what it did before: 0.29 → 0.15, Joiner 65% → 53%, first-segment Joiner 34% → 23%, joins per round 5.3 → 3.6. Homes improved too (0.26 → 0.18: ice 11.8 → 10.1).
+  - But traits nearly doubled, 0.19 → 0.37. Opportunism fell 5.4 → 5.8 (wins 16% → 7%), grudge 5.5 → 5.9, aggression 5.7 → 6.1 (score 9.8 → 8.3). With a tighter baseline on traits, that cost now eats most of the gain.
+  - Winner 20.6 → 18.6 (−10%), median 11.8 → 10.4 (−12%), inside the limits. `npm test` passes.
+  <details><summary>diff</summary>
+
+  ```diff
+  -  {fn:'Joiner', core:'GGA', body:'jaws',
+  +  {fn:'Joiner', core:'GGAGA', body:'jaws',
+  ```
+  </details>
+- **Detector recipe 13 → 11 letters** (core ACAACAACA → ACAACAA), on top of Joiner 9 (run 10's idea: a smaller cut than the 10-letter one that overshot). **No clear change**: +1.9 (−4.1 to 7.6) against main, −2.2 (−8.3 to 4.8) against Joiner 9 alone; index 79.8.
+  - Still overshoots: Detector 51% → 59%, first segment 29% → 38%, which makes it the new over-built kind (segments 0.15 → 0.22). Joiner unchanged at 53%.
+  - Traits 0.37 (no help for opportunism, which recovered a little, 5.8 → 5.4, but caution fell 5.3 → 5.8). Homes 0.14. Winner / median 18.7 / 11.1. `npm test` passes.
+- **Cleaver strike reach 13 → 16 px** (`hitR`), on top of Joiner 9 (run 10's idea to lift the Cleaver). **No clear change**: +4.9 (−0.3 to 9.7) against main, +0.9 (−5.0 to 7.2) against Joiner 9 alone; index 82.9, the highest this run.
+  - Segments are the most even ever (0.08): Cleaver 45% → 49%, Membrane 53%, Joiner 52%, Detector 50%. But cuts made per aggressive bot didn't rise (1.4 → 1.3), so the extra reach mostly just makes more bots keep a Cleaver, not cut more.
+  - Traits 0.40 (caution 5.3 → 6.0 on Joiner 9 alone: run 7's pattern, helping cutters costs caution) and homes 0.30 (ice 9.1 now trails, chimneys 10.6). Ties for first doubled to 21%, a warning sign (idea 7 in IDEAS.md). Winner / median 18.3 / 10.7. `npm test` passes.
+
+### Notes
+- No bot bugs seen. No deaths, no stuck time in any run. Each 80-round run took about 7 minutes, two side by side.
+- Joiner 9 is no longer a clear win on this main: the segment and home gains hold, the trait cost grows. Every run on Joiner 9 has opportunism, grudge and aggression losing, so the next step is something that gives cutters and opportunists a reason to score without a cheap Joiner.
+- The `add_repo` tool wasn't available to this run; the repo was already cloned in the session, and the log push used it.
+
+### Ideas for later runs
+- **Cleaver reach 16 on Joiner 9 plus something for caution** (a Membrane change, or Detector warning of nearby active Cleavers), since reach alone evened the segments (0.08) but hurt caution.
+- **Joiner 8 letters** (core GGAG, if the cores stay distinct): half the cost step, to keep some of opportunism's cheap build while cutting the Joiner's lead.
+- **Ties for first** went 10% → 21% with the longer reach: check whether winners hold every core kind, and whether scoring caps out.
+- Self-cutter still unused (0.4–0.7%); still a design call for Moss.
