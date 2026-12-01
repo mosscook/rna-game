@@ -3,9 +3,18 @@
    Shared pieces are in components.css; every colour and scale value comes from tokens.css. */
 
 /* ---------- the screen: the soup fills it, everything else floats over it, small and out of the way ---------- */
-.pond{position:fixed;inset:0;overflow:hidden;background:var(--pond)}
+/* the pond is the part of the screen you can see: inside a notch or home bar (viewport-fit=cover), and above a phone
+   browser's toolbars. The interface floats in it. The map and its looks are fixed to the whole screen instead, with the
+   large viewport height (lvh), so on iOS Safari they carry on under the browser's bars rather than stopping at them */
+html{background:var(--pond)}
+.pond{position:fixed;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);overflow:visible}
+.pond > #cv,.pond > #sv,.pond > #top,.pond > .lens,.pond > .edgeblur,.pond > .veil{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh}
 /* hybrid: environment canvas, strand SVG on top of it, then a canvas for names, effects and the minimap */
-#cv,#sv,#top{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv,#sv,#top{display:block;background:var(--pond)}
+#sv,#top{background:none}
+/* a sheet's dimming covers the whole screen too, while the sheet itself stays in the visible part */
+.pond > .overlay{background:none}
+.pond > .overlay::before{content:"";position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;background:color-mix(in srgb,var(--pond) 55%,transparent);z-index:-1;pointer-events:none}
 #sv{pointer-events:none;overflow:hidden}
 #top{touch-action:none;cursor:crosshair}
 /* phones and tablets: no text selection, long-press menus, tap flashes or double-tap zoom while playing (typing fields
@@ -225,6 +234,8 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 
 /* ---------- small screens ---------- */
 @media (max-width:760px){ .lobbybar,.coach{top:52px} }
+/* phones: the lobby's buttons go below the recipe tracker rather than over it */
+@media (max-width:520px){ .lobbybar{top:86px} .lobbybar:not([hidden]) ~ .coach{top:138px} }
 /* the spectate bar goes up a row wherever it would cover the buttons at the bottom left (most laptop screens), and
    messages sit above it while it is up */
 @media (max-width:1440px){
