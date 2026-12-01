@@ -76,7 +76,7 @@
   </div>
 
 
-  <div class="lobbybar" id="lobbyBar" hidden><button class="btn go" type="button" id="bStart">Start game</button></div>
+  <div class="lobbybar" id="lobbyBar" hidden><button class="btn go" type="button" id="bStart">Start game</button><button class="btn" type="button" id="bBots" aria-pressed="true" title="Practice bots swim in the lobby while you wait. They never cut anyone.">Bots on</button></div>
   <div class="coach float" id="coach" role="status" aria-live="polite" hidden><span class="n" id="coachN"></span><div><b id="coachT"></b><p id="coachX"></p><p class="note" id="coachNote"></p><p class="tip" id="coachTip" hidden></p></div><button class="alt" type="button" id="coachSkip">Skip</button></div>
   <aside class="dev tool" id="dev" aria-label="Developer tools" hidden></aside>
   <div class="watch float" id="watchBar" role="group" aria-label="Spectating" hidden>
@@ -1312,12 +1312,14 @@ function renderUI(){
 }
 const ORD = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 /* the lobby bar: shown in a room until the host starts the game */
-/* the lobby: just the host's Start button (with the auto-start countdown on it); everyone else sees "Lobby" on the clock */
+/* the lobby: the host's Start button (with the auto-start countdown on it) and the practice bots toggle; everyone else sees "Lobby" on the clock */
 function renderLobby(){
   const lb = !!(net && net.lobby && world.state === 'play'), on = lb && net.isHost, bar = $('lobbyBar');
   bar.hidden = !on; if (!on) return;
   const left = Math.ceil(net.autoIn), txt = left ? `Start game (${left})` : 'Start game';
   if ($('bStart').textContent !== txt) $('bStart').textContent = txt;
+  const bt = net.lobbyBots ? 'Bots on' : 'Bots off', bb = $('bBots');
+  if (bb.textContent !== bt){ bb.textContent = bt; bb.setAttribute('aria-pressed', net.lobbyBots); }
 }
 function renderClock(){
   const s = Math.ceil(world.timeLeft);
@@ -1807,6 +1809,7 @@ function wireLookPanel(){
 }
 $('bRec').addEventListener('click', () => openPanel(true));
 $('bStart').addEventListener('click', () => { if (net && net.isHost) net.start(); });
+$('bBots').addEventListener('click', () => { if (net && net.isHost){ net.setLobbyBots(!net.lobbyBots); renderLobby(); } });
 $('bWatch').addEventListener('click', () => { if (watchId == null) cycle(1); else stopWatching(); });
 $('wPrev').addEventListener('click', () => { setTour(false); cycle(-1); });
 $('wNext').addEventListener('click', () => { setTour(false); cycle(1); });

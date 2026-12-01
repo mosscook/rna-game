@@ -3,7 +3,7 @@
    (the same sim.js the browser uses for single-player) and sends each player what is near them,
    in the format public/net.js reads.
 
-   Life of a room: the first player wakes it into the lobby, a small practice pool with no bots or clock. The host (the first
+   Life of a room: the first player wakes it into the lobby, a small practice pool with no clock and a few harmless practice bots (the host can turn them off). The host (the first
    to arrive, a watch-only tab included, and kept by that tab through a refresh or a dropped connection) presses Start; everyone moves to a fresh map, bots fill the empty seats,
    and the round runs. After the results screen the room goes back to the lobby for the host to start the next one. When the last player leaves, the room waits a
    little in case it was a refresh, then stops its loop and is forgotten. Nothing about players is stored. */
@@ -86,6 +86,7 @@ export class GameRoom extends DurableObject {
     this.hostC = null; this.hostTok = null; this.hostWait = 0; this.claim = null; this.claimTok = null;
     this.word = null;   /* the room's host word (?host=<word>): the first one used sticks until the room empties */
     this.auto = false; this.autoAt = 0;
+    this.lobbyBots = true;   /* the host can turn the lobby's practice bots off (kept for the room's later lobbies) */
     this.toLobby(false);
     this.last = Date.now(); this.acc = 0;
     this.timer = setInterval(() => this.loop(), 1000 / HZ);
@@ -130,7 +131,7 @@ export class GameRoom extends DurableObject {
     this.lobby = true;
     this.autoAt = this.auto && afterRound ? Date.now() + AUTO_WAIT * 1000 : 0;
     if (tell) this.broadcast({t:'ld'});
-    this.sim.setMinStrands(LOBBY_STRANDS);   /* a few harmless practice bots (no cuts in the lobby; they never hunt) */
+    this.sim.setMinStrands(this.lobbyBots ? LOBBY_STRANDS : 0);   /* a few harmless practice bots (no cuts in the lobby; they never hunt), unless the host turned them off */
     this.sim.reset(null, {lobby:true});
     this.sim.start();
     if (tell) this.resync();
@@ -179,6 +180,8 @@ export class GameRoom extends DurableObject {
       case 'ping': if (Number.isFinite(m.at)) this.send(c, {t:'pong', at:m.at}); break;
       case 'start': if ((this.lobby || this.sim.state === 'over') && c === this.host()) this.startGame(); break;
       case 'auto': if (c === this.host()){ this.auto = !!m.on; if (!this.auto) this.autoAt = 0; this.sendHost(true); } break;
+      /* the host turns the lobby's practice bots on or off: they join or leave right away */
+      case 'lbots': if (c === this.host()){ this.lobbyBots = !!m.on; if (this.lobby && !this.starting) this.sim.setMinStrands(this.lobbyBots ? LOBBY_STRANDS : 0); this.sendHost(true); } break;
       case 'v':
         /* spectate: follow another strand (its id), or null to go back to your own. Your own strand waits where it is. */
         c.watch = Number.isInteger(m.id) && this.sim.players.some(o => o.id === m.id) ? m.id : null;
@@ -256,7 +259,7 @@ export class GameRoom extends DurableObject {
   }
   /* tell each client who hosts and whether it is them, when that changes */
   sendHost(force){
-    const h = this.host(), key = (h ? 'c' + h.n : this.hostWait ? 'wait' : '') + ':' + this.lobby + ':' + this.auto + ':' + this.autoAt;
+    const h = this.host(), key = (h ? 'c' + h.n : this.hostWait ? 'wait' : '') + ':' + this.lobby + ':' + this.auto + ':' + this.autoAt + ':' + this.lobbyBots;
     if (!force && key === this.hostKey) return;
     this.hostKey = key;
     for (const c of this.clients) if (c.p || c.watcher) this.send(c, this.hostMsg(c));
@@ -265,7 +268,7 @@ export class GameRoom extends DurableObject {
   hostMsg(c){
     const h = this.host();
     const m = {t:'h', you:c === h ? 1 : 0, name:h ? (h.p ? h.p.name : 'the watcher') : this.hostWait ? 'the host (reconnecting)' : '', lb:this.lobby ? 1 : 0,
-      auto:this.auto ? 1 : 0, in:this.autoAt ? Math.max(0, Math.round((this.autoAt - Date.now()) / 100) / 10) : 0};
+      auto:this.auto ? 1 : 0, bots:this.lobbyBots ? 1 : 0, in:this.autoAt ? Math.max(0, Math.round((this.autoAt - Date.now()) / 100) / 10) : 0};
     if (c === h && this.claim && c.tok && c.tok === this.claimTok) m.k = this.claim;   /* the claim key, to the first host only */
     return m;
   }
