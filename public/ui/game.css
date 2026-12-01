@@ -71,7 +71,8 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .newver:hover{border-color:var(--ink)}
 
 /* ---------- the lobby: the host's Start button, alone at the top ---------- */
-.lobbybar{position:absolute;left:50%;top:var(--gap-edge);transform:translateX(-50%);z-index:var(--z-bars)}
+.lobbybar{position:absolute;left:50%;top:var(--gap-edge);transform:translateX(-50%);z-index:var(--z-bars);display:flex;gap:8px}
+.lobbybar:not([hidden]){display:flex}
 .lobbybar .btn{box-shadow:var(--shadow-lift)}
 
 /* ---------- spectating: a bar at the bottom middle with whose view this is ---------- */
