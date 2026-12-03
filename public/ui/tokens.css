@@ -33,7 +33,7 @@
   --line:#002940;         /* outlines and dividers */
   --stain:#8C8B00;        /* the accent: the main action, what is chosen, focus */
   --stain-soft:#302F00;   /* a quiet tint of the accent: pressed buttons, tags */
-  --warn:#FF6251;         /* mistakes and warnings */
+  --warn:#8C8B00;         /* mistakes and warnings (the accent, as Moss set it, 3 Dec 2026) */
   --on-stain:var(--surface);  /* text on an accent fill */
   /* the device's own fonts: nothing loads from other sites */
   --font-display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
