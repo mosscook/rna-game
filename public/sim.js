@@ -40,6 +40,7 @@ function create(opts){
      The Learn lesson uses the same pool with Cleavers working (opt.cuts) and starts it empty of letters (opt.nucs) */
   let lobby = false, cutsOn = true, nucTarget = NUC_TARGET, fragsOn = true;
   /* fragments drift until a Joiner takes them or a black smoker breaks them up; at most FRAG_MAX + 2 at once */
+  const UV_BOOST = 0.25;   /* the chance a UV hit on a segment strengthens it instead of damaging it */
   const EAT_R = 19, HIT_R = 13, FRAG_MAX = 7, FRAG_EVERY = 25, FRAG_LIFE = Infinity;
   /* people steer with a finger or a mouse, and in a room their head is a few frames behind: their mouth reaches a little
      further than it looks (bots aim exactly, so they keep EAT_R) */
@@ -223,10 +224,12 @@ function create(opts){
     /* the strand swims at full effort everywhere; thick terrain (clay, brine, drained flats) is drag on how far it gets */
     const sw = SEG.swimOf(working(p));   /* Movers, or anything else with a swim bonus */
     const sp = 170 * (1 + sw.speed) / (1 + 0.003 * L) * (p.isBot ? 0.85 : 1) * (p.boostT > 0 ? 1.35 : 1), drag = MAP.speedAt(h.x, h.y);
+    /* short strands turn tighter: up to 1.8× the turn rate at 10 letters or fewer, easing to normal by 60 */
+    const tk = 1 + 0.8 * clamp((60 - L) / 50, 0, 1);
     p.top = sp * drag;
     p.s.cruise(dt, {x:p.tx, y:p.ty}, p.isBot
-      ? {speed:sp, drag, turnCap:2.6 + sw.turnBot, gain:2.5, ease:4, minSpeed:0.55, slowWithin:90 * Math.max(0.5, drag), phase:p.id}
-      : {speed:sp, drag, turnCap:3 + sw.turn, hold:16});
+      ? {speed:sp, drag, turnCap:(2.6 + sw.turnBot) * tk, gain:2.5, ease:4, minSpeed:0.55, slowWithin:90 * Math.max(0.5, drag), phase:p.id}
+      : {speed:sp, drag, turnCap:(3 + sw.turn) * tk, gain:3 * tk, hold:16});
     const fl = MAP.flowAt(h.x, h.y);
     if (fl.x || fl.y){ const k = 1 / (1 + 0.003 * L); p.s.move(fl.x * k * dt, fl.y * k * dt); }
     collide(p.s, prev);
@@ -568,10 +571,12 @@ function create(opts){
     for (let k = 0; k < 3 && nucs.length < nucTarget + 30; k++){ const a = rnd(0, TAU), d = rnd(0, r.r * 0.8); spawnNuc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, Math.random() < 0.5 ? 'C' : 'U', {x:r.x, y:r.y, r:r.r}); }
     for (const p of players){
       if (!p.alive) continue;
-      const hit = [], changed = [];
+      const hit = [], changed = [], better = [];
       for (const f of p.s.functions){
         const n = p.s.nodes[Math.round((f.start + f.end) / 2)];
         if (!n || f.damaged || dist(n.x, n.y, r.x, r.y) > r.r || MAP.shelterAt(n.x, n.y) || Math.random() > 0.55) continue;
+        /* 1 in 4 times the UV strengthens the segment instead (+25%, up to 125%): mutation is how new abilities arise */
+        if (Math.random() < UV_BOOST && p.s.boostAt(f.start)){ better.push(f.fn); continue; }
         { const sh = shieldFor(p, f); if (sh && shieldHolds(sh)) continue; }
         p.s.damageAt(f.start); hit.push(f.fn);
       }
@@ -580,7 +585,8 @@ function create(opts){
         const n = p.s.nodes[i]; if (!n || dist(n.x, n.y, r.x, r.y) > r.r || MAP.shelterAt(n.x, n.y) || Math.random() > 0.5) continue;
         const old = p.s.seq[i], nb = pick(RS.BASES.filter(b => b !== old)); if (p.s.setLetter(i, nb)) changed.push(`${old} became ${nb}`);
       }
-      if (hit.length || changed.length){ dirty(p); tell(p, 'UV flash: ' + [hit.length ? `damaged your ${hit.join(', ')}` : '', changed.length ? `loose ${changed.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('; ') + '.'); }
+      if (better.length){ dirty(p); const m = p.s.nodes[Math.round((p.s.functions.find(f => f.fn === better[0]) || {start:0}).start)] || p.s.head; hooks.fx({x:m.x, y:m.y, col:'sun', r:40, dur:1}); }
+      if (hit.length || changed.length || better.length){ dirty(p); tell(p, 'UV flash: ' + [better.length ? `strengthened your ${better.join(', ')}` : '', hit.length ? `damaged your ${hit.join(', ')}` : '', changed.length ? `loose ${changed.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('; ') + '.'); }
     }
   }
   /* a meteorite: destroys cores near the middle, damages and scatters around it, then fills the crater with A and G */
@@ -619,7 +625,7 @@ function create(opts){
 
   function complexity(p){
     const seen = {}; let score = 0;
-    for (const f of working(p)){ score += seen[f.fn] ? 1 : 3; seen[f.fn] = true; score += f.bonus || 0; if (SEG.strength(f) > 1) score += 1; }
+    for (const f of working(p)){ score += seen[f.fn] ? 1 : 3; seen[f.fn] = true; score += f.bonus || 0; if (SEG.lucky(f)) score += 1; }
     return score;
   }
   function standings(){ return players.map(p => ({p, score:complexity(p)})).sort((a, b) => b.score - a.score); }

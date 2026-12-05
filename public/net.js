@@ -41,9 +41,10 @@ function create(o){
     let m = P.get(id);
     if (m) return m;
     const r = roster.get(id) || {name:'···', col:'p1', bot:1};
-    m = {id, name:id === meId ? 'You' : r.name, col:id === meId ? 'stain' : r.col, isBot:id === meId ? false : !!r.bot, alive:false, inv:0, ai:{label:''}, mind:null,
+    /* your own strand too: your codon name and colour, as everyone else sees you */
+    m = {id, name:r.name, col:r.col, isBot:id === meId ? false : !!r.bot, alive:false, inv:0, ai:{label:''}, mind:null,
          buf:[], s:null, shown:false, qk:null, tx:0, ty:0};
-    m.s = stage.addStrand({seq:'', x:0, y:0, heading:0, tint:id === meId ? null : hooks.tint(m.col, m.isBot)});
+    m.s = stage.addStrand({seq:'', x:0, y:0, heading:0, tint:hooks.tint(m.col, m.isBot)});
     m.s.setVisible(false);
     P.set(id, m); lists(); return m;
   }
@@ -96,7 +97,7 @@ function create(o){
         roster.clear();
         for (const [id, nm, col, bot] of m.P) roster.set(id, {name:nm, col, bot});
         for (const id of [...P.keys()]) if (!roster.has(id)) dropMirror(P, id);
-        for (const [id, r] of roster){ const mm = P.get(id); if (mm && id !== meId){ mm.name = r.name; mm.isBot = !!r.bot; if (mm.col !== r.col){ mm.col = r.col; const tn = hooks.tint(r.col, mm.isBot); if (tn) mm.s.tint(tn.spine, tn.goo); } } }
+        for (const [id, r] of roster){ const mm = P.get(id); if (mm){ mm.name = r.name; mm.isBot = id === meId ? false : !!r.bot; if (mm.col !== r.col){ mm.col = r.col; const tn = hooks.tint(r.col, mm.isBot); if (tn) mm.s.tint(tn.spine, tn.goo); } } }
         break;
       }
       case 'q': applyQ(m); break;
@@ -275,7 +276,7 @@ function create(o){
   const working = p => p && p.s ? p.s.functions.filter(f => !f.damaged) : [];
   function complexity(p){
     if (scores.has(p.id)) return scores.get(p.id);
-    const seen = {}; let sc = 0; for (const f of working(p)){ sc += seen[f.fn] ? 1 : 3; seen[f.fn] = true; sc += f.bonus || 0; if (SEG.strength(f) > 1) sc += 1; } return sc;
+    const seen = {}; let sc = 0; for (const f of working(p)){ sc += seen[f.fn] ? 1 : 3; seen[f.fn] = true; sc += f.bonus || 0; if (SEG.lucky(f)) sc += 1; } return sc;
   }
   const send = obj => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 

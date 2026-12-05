@@ -413,7 +413,7 @@ function breakdown(rows){
     if (f.damaged){ parts.push(`<span class="seg dmg">${f.fn} 0<span class="st">damaged</span></span>`); continue; }
     parts.push(`<span class="seg">${f.fn} ${seen.has(f.fn) ? '+1' : '+3'}</span>`); seen.add(f.fn);
     if (f.bonus) parts.push(`<span class="seg">${f.fn} fused +${f.bonus}</span>`);
-    if (SEG.strength(f) > 1) parts.push(`<span class="seg lucky">${f.fn} lucky +1</span>`);
+    if (SEG.lucky(f)) parts.push(`<span class="seg lucky">${f.fn} ${f.miss ? 'lucky' : 'UV'} +1</span>`);
   }
   const did = st ? [plural(st.letters, 'letter') + ' collected', plural(st.folds, 'fold'), st.joins ? plural(st.joins, 'fragment') + ' joined' : '',
     `${plural(st.cuts, 'cut')} and ${plural(st.hits, 'hit')} made`, `${plural(st.cutsTaken, 'cut')} and ${plural(st.hitsTaken, 'hit')} taken`,
@@ -1061,7 +1061,8 @@ function smartView(t, normal){
 /* below this zoom the whole-map view draws the overview picture: the detailed chunks would not fit in their cache */
 const CHUNK_ZOOM = 0.62;
 function draw(t){
-  const whole = fullMap && watching(), normal = clamp(Math.min(cw, ch) / 620, 0.75, 1.15);
+  /* small screens see a little more of the soup: zoomed out further below 760 px, down to 0.6 on phones */
+  const sk = Math.min(cw, ch), whole = fullMap && watching(), normal = clamp(sk / 620 - 0.12 * clamp((760 - sk) / 400, 0, 1), 0.6, 1.15);
   if (!whole) smart = null;
   scale = whole ? smartView(t, normal).s : normal;
   LW = LINE / scale; MAP.setLineW(LW, LINE / normal);
@@ -1133,11 +1134,12 @@ function draw(t){
     }
     if (p.isBot && showThoughts && p.ai.label && seen(h.x, h.y, 100)) label(tx, p.ai.label, h.x, h.y - 32, T.muted, 10);
   }
-  /* segments folded with a mistake: a small sparkle on a lucky one, a faint dotted ring on a weak one */
+  /* segments folded with a mistake: a small sparkle on a lucky (or UV-strengthened) one, a faint dotted ring on a weak one.
+     Stem bonds show in the segment's size instead */
   for (const p of L.players){
     if (!p.alive || !seen(p.s.head.x, p.s.head.y, 400)) continue;
     for (const f of p.s.functions){
-      const q = SEG.strength(f); if (q === 1 || f.damaged) continue;
+      const q = f.q != null ? f.q : 1; if (q === 1 || f.damaged) continue;
       const n = p.s.nodes[Math.round((f.start + f.end) / 2)]; if (!n) continue;
       if (q > 1){
         const r = 6 + 2 * Math.sin(t * 4 + f.start); tx.fillStyle = T.sun; tx.globalAlpha = 0.9; tx.beginPath();
@@ -1319,7 +1321,7 @@ function renderUI(){
       btn.setAttribute('aria-pressed', pinned === f.fn);
     });
     const fl = me.s.functions;
-    $('mine').innerHTML = '<span class="seg core">Core</span>' + fl.map(f => `<span class="seg ${f.damaged ? 'dmg' : ''}${f.q > 1 ? ' lucky' : f.q < 1 ? ' weak' : ''}"${f.q !== 1 ? ` title="${SEG.strengthNote(f)}"` : ''}>${f.fn}${f.q !== 1 ? `<span class="st">${Math.round(f.q * 100)}%</span>` : ''}${f.bonus ? ' +' + f.bonus : ''}${f.jstate ? `<span class="st">${f.jstate === 'armed' ? 'armed' : 'fused'}</span>` : ''}</span>`).join('');
+    $('mine').innerHTML = '<span class="seg core">Core</span>' + fl.map(f => `<span class="seg ${f.damaged ? 'dmg' : ''}${SEG.lucky(f) ? ' lucky' : SEG.strength(f) < 1 ? ' weak' : ''}"${SEG.strength(f) !== 1 ? ` title="${SEG.strengthNote(f)}"` : ''}>${f.fn}${SEG.strength(f) !== 1 ? `<span class="st">${Math.round(SEG.strength(f) * 100)}%</span>` : ''}${f.bonus ? ' +' + f.bonus : ''}${f.jstate ? `<span class="st">${f.jstate === 'armed' ? 'armed' : 'fused'}</span>` : ''}</span>`).join('');
     $('mineN').textContent = `${me.s.length}/${RS.MAXLEN}`;
   }
 }
@@ -1561,11 +1563,11 @@ const LOOK_PRESETS = {
 const LOOK_SLOTS = {filled:'Filled', lines:'Lines'};
 const PLACE_IDS = ['lagoon', 'flats', 'island', 'chimneys', 'ice', 'ridge', 'water'];
 const PLACE_LABEL = {lagoon:'lagoon', flats:'highlands', island:'island', chimneys:'chimneys', ice:'ice', ridge:'ridge', water:'channels', deep:'deep'};
-/* everyone's default: the Lines look as Moss tuned it (3 Dec 2026). Raise LOOKS_V when the defaults change, so looks
+/* everyone's default: the Lines look as Moss tuned it (3 Dec 2026, wall outlines brighter 5 Dec). Raise LOOKS_V when the defaults change, so looks
    saved on a device before then are replaced by the new ones (which look is chosen is kept) */
-const LOOKS_V = 5;
-const freshLooks = () => ({v:LOOKS_V, slot:'lines', filled:Object.assign({colours:{}}, LOOK_PRESETS.filled, {deep:[3, 5, 7]}),
-  lines:{colours:{lagoon:[102, 97, 0], ice:[147, 227, 253], water:[150, 211, 95]}, fill:0.5, depth:1, line:1, lineW:1, lineFade:1, wall:0.6, wallLine:2, deep:[3, 5, 7],
+const LOOKS_V = 6;
+const freshLooks = () => ({v:LOOKS_V, slot:'lines', filled:Object.assign({colours:{}}, LOOK_PRESETS.filled, {deep:[3, 5, 7], wallLine:2}),
+  lines:{colours:{lagoon:[102, 97, 0], ice:[147, 227, 253], water:[150, 211, 95]}, fill:0.5, depth:1, line:1, lineW:1, lineFade:1, wall:0.6, wallLine:2.8, deep:[3, 5, 7],
     coloursLow:{lagoon:[0, 55, 74], flats:[92, 7, 1], island:[86, 61, 0], ridge:[122, 74, 0], water:[122, 33, 158], ice:[58, 135, 254]},
     gap:0.06, layers:4, gapCurve:0.5, sides:0, sideDark:0.7, hueShift:0, caustics:0, causticSize:3, causticSpeed:0.8, shadows:0, shadowOff:60, vig:0.5}});
 let looks = freshLooks();
@@ -1581,14 +1583,14 @@ const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 let lookWorld = null;   /* whether the look settings last synced for the generated world (it has them) or the classic map */
 const lookVal = k => looks[looks.slot][k] != null ? looks[looks.slot][k] : MAP.LOOK_BASE[k];
 /* high contrast (☰ menu): stronger, brighter outlines and a brighter map, on top of the look (not saved into it) */
-const HC_LOOK = {line:1, lineW:1.6, lineFade:0, wallLine:2.2, bright:1.25};
+const HC_LOOK = {line:1, lineW:1.6, lineFade:0, wallLine:3, bright:1.25};
 function applyLook(){
   MAP.setWorldLook(typeof prefs !== 'undefined' && prefs.hc ? Object.assign({}, looks[looks.slot], HC_LOOK) : looks[looks.slot]);
   document.documentElement.style.setProperty('--vig-in', Math.round(lookVal('vig') * 100) + '%');
   try { localStorage.setItem('soup2.looks', JSON.stringify(looks)); } catch(e){}
 }
 const toggleLook = () => { if (!MAP.world) return; looks.slot = looks.slot === 'filled' ? 'lines' : 'filled'; applyLook(); syncLookPanel(); };
-const LOOK_SLIDERS = [['vig', 'Vignette (lower = bigger)', 0.2, 0.9, 0.01], ['edgeFade', 'Map edge fade (px)', 0, 1200, 20], ['darkFill', 'Strand dark fill', 0, 0.8, 0.02], ['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline brightness', 0, 2, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
+const LOOK_SLIDERS = [['vig', 'Vignette (lower = bigger)', 0.2, 0.9, 0.01], ['edgeFade', 'Map edge fade (px)', 0, 1200, 20], ['darkFill', 'Strand dark fill', 0, 0.8, 0.02], ['fill', 'Fill', 0, 1, 0.05], ['depth', 'Depth steps', 0, 1.5, 0.05], ['line', 'Outline', 0, 1, 0.05], ['lineW', 'Line width', 0.5, 3, 0.25], ['lineFade', 'Line fade', 0, 1, 0.05], ['wall', 'Wall tint', 0, 0.6, 0.02], ['wallLine', 'Wall outline brightness', 0, 3, 0.1], ['hueShift', 'Hue shift, top to bottom', -180, 180, 5], ['gap', 'Layer gap (parallax)', 0, 0.12, 0.005], ['layers', 'Raised layers', 1, 4, 1], ['gapCurve', 'Height curve (top layers taller)', 0.5, 2.5, 0.1], ['sides', 'Cliff side slices (0 = none)', 0, 6, 1], ['sideDark', 'Cliff side darkness', 0, 1, 0.05], ['bright', 'Brightness', 0.3, 2, 0.05], ['sat', 'Saturation', 0, 2, 0.05]];
 function lookPanel(){
   return `<div class="row">${Object.entries(LOOK_SLOTS).map(([k, t]) => `<button class="btn" type="button" data-slot="${k}">${t}</button>`).join('')}<span class="note">editing this look · ◯ / O switches</span></div>`
     + `<div class="row">${Object.keys(LOOK_PRESETS).map(k => `<button class="btn" type="button" data-preset="${k}">${k}</button>`).join('')}</div>`

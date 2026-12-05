@@ -17,8 +17,9 @@
                 helpers  leaves the strand as two helpers that travel up it once, mending damage
               A new segment can reuse any of these. A new shape needs code in rna-strand.js.
      does, tag, sci   the recipe card: what it does, how real it is, the science behind it
-   Strength: a segment folded with one wrong letter has a strength q (rna-strand.js decides it; 1 when exact) and every
-   ability below scales with it. Above 1 (a lucky mistake) it also scores +1.
+   Strength: a segment's strength is q × b (rna-strand.js decides both) and every ability below scales with it, as does
+   its drawn size. q is 1 when spelled exactly; a wrong letter changes it, and UV can raise it. b comes from its stem's
+   bonds: 85% for two A–U pairs, 100% for one of each, 115% for two G–C pairs. q above 1 (a lucky mistake, or UV) scores +1.
    What it does in the game (sim.js reads these; leave out the ones that do not apply):
      swim       {speed, turn, turnBot}: added per working copy. speed multiplies swim speed (0.3 = +30%),
                 turn adds to the turn rate (humans / bots)
@@ -151,7 +152,9 @@ const names = LIST.map(s => s.fn);
 const bodyOf = fn => { const s = get(fn); return s ? s.body : null; };
 
 /* strength of a folded segment: 1 when spelled exactly; less, or more, with one wrong letter (rna-strand.js) */
-const strength = f => (f && f.q != null ? f.q : 1);
+const strength = f => (f && f.q != null ? f.q : 1) * (f && f.b != null ? f.b : 1);
+/* a lucky mistake, or a UV boost: the segment's own q above 1 (not its stem bonds) scores +1 */
+const lucky = f => (f && f.q != null ? f.q : 1) > 1;
 /* swim bonus from a strand's working functions, each counted at its strength */
 function swimOf(fns){
   const out = {speed:0, turn:0, turnBot:0};
@@ -168,13 +171,13 @@ const any = (fns, key) => fns.some(f => { const s = get(f.fn); return !!(s && s[
 
 /* a short description of a segment's strength, for messages and the strand panel */
 function strengthNote(f){
-  const q = strength(f), m = f && f.miss;
-  if (q === 1) return '';
-  const pct = Math.round(q * 100) + '%';
-  if (q > 1) return `a lucky mistake: ${pct} strength, +1`;
-  if (m && m.kind === 'wobble') return `a G·U wobble pair in its stem: ${pct} strength`;
-  if (m && m.kind === 'stem') return `a mismatched pair in its stem: ${pct} strength`;
-  return q >= 0.8 ? `a mild mistake: ${pct} strength` : `a harmful mistake: ${pct} strength`;
+  const q = f && f.q != null ? f.q : 1, b = f && f.b != null ? f.b : 1, m = f && f.miss;
+  if (q === 1 && b === 1) return '';
+  const why = [];
+  if (b > 1) why.push('a G–C stem'); else if (b < 1) why.push('an A–U stem');
+  if (q > 1) why.push(m ? 'a lucky mistake, +1' : 'strengthened by UV, +1');
+  else if (q < 1) why.push(m && m.kind === 'wobble' ? 'a G·U wobble pair in its stem' : m && m.kind === 'stem' ? 'a mismatched pair in its stem' : q >= 0.8 ? 'a mild mistake' : 'a harmful mistake');
+  return `${Math.round(q * b * 100)}% strength: ${why.join(', ')}`;
 }
 
 /* a piece freshly cut off a strand: for the Cleaver's 'fresh' seconds anyone's tail end can take it back on (after a
@@ -214,7 +217,7 @@ function tuneChanged(){
 function tuneApply(o){ for (const fn in o || {}) for (const k in o[fn]){ const s = get(fn); if (s && s.tune && s.tune.some(t => t[0] === k)) tuneSet(fn, k, o[fn][k]); } }
 function tuneReset(fn){ captureDefaults(); for (const s of LIST) if (s.tune && (!fn || s.fn === fn)) for (const [k] of s.tune) tuneSet(s.fn, k, DEF[s.fn][k]); }
 
-return {LIST, names, get, bodyOf, swimOf, warnEarly, any, strength, strengthNote, restOf, fragAlpha,
+return {LIST, names, get, bodyOf, swimOf, warnEarly, any, strength, lucky, strengthNote, restOf, fragAlpha,
   get CUT_FRESH(){ return CL.fresh; }, get CUT_ARM(){ return CL.arm; }, get CUT_FADE(){ return CL.fade; }, get CLEAVE_REST(){ return CL.rest; },
   tuneGet, tuneSet, tuneDefault, tuneChanged, tuneApply, tuneReset};
 })();
