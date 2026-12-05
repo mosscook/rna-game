@@ -3,7 +3,8 @@
    The game, the bots, the page and the server all read this list. To add a segment type, add an entry.
 
    Each entry:
-     fn       the name players see. Also the key everywhere else.
+     fn       the key everywhere in the code, the server and saved settings (never shown; kept when names change)
+     name     the name players see (SEG.nameOf(fn))
      core     the recipe's middle letters. A recipe is 2 stem letters + core + the stem's partners in reverse.
               Cores must all differ (the test checks).
      body     the shape it folds into, with the strand mechanics that come with that shape (rna-strand.js):
@@ -48,7 +49,7 @@ window.SoupSegments = (() => {
 'use strict';
 
 const LIST = [
-  {fn:'Mover', core:'UUAAUU', body:'blades',
+  {fn:'Mover', name:'Move', core:'UUAAUU', body:'blades',
    does:'Swim faster and turn tighter. Its two blades spin like a turbine.',
    tag:'Game only', sci:'No RNA can swim. Movement is the biggest thing this game invents.',
    swim:{speed:0.3, turn:0.6, turnBot:0.5},
@@ -58,7 +59,7 @@ const LIST = [
    likedBy:['greed', 'curiosity'],
    plan(c){ c.want = 0.3 + 0.5 * c.tr.curiosity + 0.4 * c.tr.greed + (c.m.fear > 0.3 ? c.tr.caution : 0) - 0.3 * c.n; if (c.n >= 3) c.gain *= 0.5; }},
 
-  {fn:'Cleaver', core:'CUGCUG', body:'spikes',
+  {fn:'Cleaver', name:'Cleave', core:'CUGCUG', body:'spikes',
    does:'Its two spikes damage what they touch on rival strands, then cut damaged structures off. Everything behind the cut floats free. After a cut its spikes shrink to stubs for 10 seconds before they grow back and it can strike again.',
    tag:'Real science', sci:'Hammerhead ribozymes can be built to find a target RNA by base pairing, then cut it.',
    /* one base sits at each spike tip */
@@ -74,8 +75,8 @@ const LIST = [
    likedBy:['aggression', 'grudge'],
    plan(c){ c.want = 1.7 * c.tr.aggression + 0.5 * c.tr.opportunism + 0.8 * c.m.anger + (c.info.late && c.info.rank > 1 ? 0.6 : 0); if (c.n >= 2) c.want *= 0.35; }},
 
-  {fn:'Membrane', core:'GCCGGC', body:'chamber',
-   does:'Takes the hits meant for the functions on either side of it. Membranes side by side shield each other and add up their strength. Dissolves in magnesium.',
+  {fn:'Membrane', name:'Protect', core:'GCCGGC', body:'chamber',
+   does:'Takes the hits meant for the functions on either side of it. Protect segments side by side shield each other and add up their strength. Dissolves in magnesium.',
    tag:'Real science', sci:'Bubbles of fatty acid can hold RNA, grow and divide. Magnesium breaks them apart.',
    shield:true, saltBreaks:0.25,
    tune:[['saltBreaks', 'Chance a drying salt pool damages it (each ½ s)', 0, 1, 0.01, '', 'game'],
@@ -84,7 +85,7 @@ const LIST = [
    likedBy:['caution', 'patience', 'grudge'],
    plan(c){ c.want = 1.4 * c.tr.caution + 0.35 * c.rivalSpikes + 0.6 * c.m.fear + 0.08 * c.p.s.functions.length; if (c.n >= 2) c.want *= 0.4; }},
 
-  {fn:'Detector', core:'ACAACAACA', body:'circle',
+  {fn:'Detector', name:'Detect', core:'ACAACAACA', body:'circle',
    does:'Warns you of UV flashes and meteorites early and points to the nearest fragment.',
    tag:'Real science', sci:'Riboswitches change shape when they catch a particular molecule, switching genes on or off.',
    warnEarly:4.5, findsFragments:true,
@@ -93,7 +94,7 @@ const LIST = [
    likedBy:['caution', 'curiosity', 'patience', 'opportunism'],
    plan(c){ c.want = 0.9 * c.tr.caution + 0.4 * c.tr.curiosity + 0.8 * c.tr.opportunism; if (c.n) c.want *= 0.3; }},
 
-  {fn:'Joiner', core:'GGA', body:'jaws',
+  {fn:'Joiner', name:'Attach', core:'GGA', body:'jaws',
    does:'While it is the very end of your strand, back your tail into a fragment to join it. It fuses around what it grabbed: +1.',
    tag:'Real science', sci:'The class I ligase, one of the first ribozymes evolved from random RNA, joins strands together.',
    reach:30, cooldown:4,
@@ -113,7 +114,7 @@ const LIST = [
      if (c.n){ c.want *= 0.3 + 0.7 * c.tr.opportunism; if (!free) c.gain *= 0.5; }
    }},
 
-  {fn:'Repairer', core:'ACU', body:'helpers',
+  {fn:'Repairer', name:'Repair', core:'ACU', body:'helpers',
    does:'Leaves the strand as two helpers that travel up it once, mending damage and clearing junk.',
    tag:'Game idea', sci:'Cells today repair RNA and DNA with protein enzymes. Whether early RNA could mend itself is an open question.',
    tune:[['S.repSpeed', 'Helper speed (how fast it travels and mends)', 2, 60, 0.5, '', 'game']],
@@ -129,7 +130,7 @@ const LIST = [
      c.want = 0.5 + 0.35 * dmg.length + 0.5 * c.tr.caution + 0.3 * c.tr.greed + (ice ? 0 : 0.6);
    }},
 
-  {fn:'Self-cutter', core:'UAG', body:'ring',
+  {fn:'Self-cutter', name:'Undo', core:'UAG', body:'ring',
    does:'One use. Leaves as a ring, cuts off the structure ahead of it, and both burst into letters you can collect again.',
    tag:'Real science', sci:'Most natural ribozymes, like the hammerhead, cut their own backbone at one exact spot.',
    likedBy:[],
@@ -149,6 +150,7 @@ const LIST = [
 const BY = Object.fromEntries(LIST.map(s => [s.fn, s]));
 const get = fn => (fn && BY[fn]) || null;
 const names = LIST.map(s => s.fn);
+const nameOf = fn => (fn && BY[fn] && BY[fn].name) || fn;
 const bodyOf = fn => { const s = get(fn); return s ? s.body : null; };
 
 /* strength of a folded segment: 1 when spelled exactly; less, or more, with one wrong letter (rna-strand.js) */
@@ -217,7 +219,7 @@ function tuneChanged(){
 function tuneApply(o){ for (const fn in o || {}) for (const k in o[fn]){ const s = get(fn); if (s && s.tune && s.tune.some(t => t[0] === k)) tuneSet(fn, k, o[fn][k]); } }
 function tuneReset(fn){ captureDefaults(); for (const s of LIST) if (s.tune && (!fn || s.fn === fn)) for (const [k] of s.tune) tuneSet(s.fn, k, DEF[s.fn][k]); }
 
-return {LIST, names, get, bodyOf, swimOf, warnEarly, any, strength, lucky, strengthNote, restOf, fragAlpha,
+return {LIST, names, nameOf, get, bodyOf, swimOf, warnEarly, any, strength, lucky, strengthNote, restOf, fragAlpha,
   get CUT_FRESH(){ return CL.fresh; }, get CUT_ARM(){ return CL.arm; }, get CUT_FADE(){ return CL.fade; }, get CLEAVE_REST(){ return CL.rest; },
   tuneGet, tuneSet, tuneDefault, tuneChanged, tuneApply, tuneReset};
 })();

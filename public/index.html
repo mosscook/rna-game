@@ -314,7 +314,7 @@ const BIO = window.SoupBiomes;
 const devCol = i => `hsl(${(i * 137.5) % 360} 75% 55%)`;
 function devSetup(){
   if (!DEV) return;
-  const solo = !net, seg = SEG.LIST.map(s => `<button class="btn" type="button" data-add="${s.fn}">+${s.fn}</button>`).join('');
+  const solo = !net, seg = SEG.LIST.map(s => `<button class="btn" type="button" data-add="${s.fn}">+${s.name}</button>`).join('');
   /* sections fold away; which ones are open is remembered */
   const sec = (id, title, body, open) => `<details class="sec" data-sec="${id}"${(devOpen[id] ?? open) ? ' open' : ''}><summary>${title}</summary><div class="body">${body}</div></details>`;
   const lucky = SEG.LIST.map(s => { const out = []; for (let i = 0; i < s.core.length; i++) for (const b of 'AUGC') if (b !== s.core[i] && RS.mutationEffect(s.fn, i, b) > 1) out.push(`${s.core[i]}${i + 3}${b}`); return `${s.fn}: ${out.join(' ') || 'none'}`; }).join('\n');
@@ -410,16 +410,16 @@ function say(text){
 function breakdown(rows){
   const mine = rows.find(r => r.p === me), st = (mine && mine.stats) || me.stats || null, seen = new Set(), parts = [];
   for (const f of me.s.functions){
-    if (f.damaged){ parts.push(`<span class="seg dmg">${f.fn} 0<span class="st">damaged</span></span>`); continue; }
-    parts.push(`<span class="seg">${f.fn} ${seen.has(f.fn) ? '+1' : '+3'}</span>`); seen.add(f.fn);
-    if (f.bonus) parts.push(`<span class="seg">${f.fn} fused +${f.bonus}</span>`);
-    if (SEG.lucky(f)) parts.push(`<span class="seg lucky">${f.fn} ${f.miss ? 'lucky' : 'UV'} +1</span>`);
+    if (f.damaged){ parts.push(`<span class="seg dmg">${SEG.nameOf(f.fn)} 0<span class="st">damaged</span></span>`); continue; }
+    parts.push(`<span class="seg">${SEG.nameOf(f.fn)} ${seen.has(f.fn) ? '+1' : '+3'}</span>`); seen.add(f.fn);
+    if (f.bonus) parts.push(`<span class="seg">${SEG.nameOf(f.fn)} fused +${f.bonus}</span>`);
+    if (SEG.lucky(f)) parts.push(`<span class="seg lucky">${SEG.nameOf(f.fn)} ${f.miss ? 'lucky' : 'UV'} +1</span>`);
   }
   const did = st ? [plural(st.letters, 'letter') + ' collected', plural(st.folds, 'fold'), st.joins ? plural(st.joins, 'fragment') + ' joined' : '',
     `${plural(st.cuts, 'cut')} and ${plural(st.hits, 'hit')} made`, `${plural(st.cutsTaken, 'cut')} and ${plural(st.hitsTaken, 'hit')} taken`,
     st.deaths ? `broken apart ${st.deaths === 1 ? 'once' : st.deaths + ' times'}` : ''].filter(Boolean).join(' · ') : '';
   return `<div class="brk"><h3>Your points</h3><div class="mine">${parts.join('') || '<span class="fine">No working segments at the end.</span>'}</div>`
-    + (did ? `<p class="fine">${did}</p>` : '') + `<p class="fine">A new kind scores 3, a repeat 1; a fused Joiner and a lucky mistake add 1; damaged segments score nothing.</p></div>`;
+    + (did ? `<p class="fine">${did}</p>` : '') + `<p class="fine">A new kind scores 3, a repeat 1; a fused ${SEG.nameOf('Joiner')} and a lucky mistake add 1; damaged segments score nothing.</p></div>`;
 }
 function showEnd(rows){
   const place = me ? rows.findIndex(r => r.p === me) + 1 : 0;
@@ -547,14 +547,14 @@ const lessonSteps = () => net ? LESSON.slice(0, 4) : LESSON;
 const touchy = () => touchMode || matchMedia('(pointer: coarse)').matches;
 const LESSON = [
   {title:'Swim', text:() => touchy() ? 'Put a finger down anywhere and drag the way you want to go. Drag further to swim faster.' : 'Point where you want to go. The arrow keys or WASD work too.',
-    note:'Your strand already has one segment, a Mover, so it can swim.', done:L => L.moved > 600},
-  {title:'Pick a recipe', text:() => `Every segment is folded from a recipe of letters. Open Recipes${touchy() ? '' : ' (R)'} and pick Cleaver.`,
+    note:`Your strand already has one segment, a ${SEG.nameOf('Mover')}, so it can swim.`, done:L => L.moved > 600},
+  {title:'Pick a recipe', text:() => `Every segment is folded from a recipe of letters. Open Recipes${touchy() ? '' : ' (R)'} and pick ${SEG.nameOf('Cleaver')}.`,
     note:'Letters are drifting in: A, U, G and C, the four bases of RNA.', enter:() => { if (!net) sim.nucTarget = 45; }, done:() => pinned === 'Cleaver'},
-  {title:'Collect', text:() => 'Swim through the letters on the Cleaver card, in order. Your head picks them up. The next one you need is circled in the water.',
+  {title:'Collect', text:() => `Swim through the letters on the ${SEG.nameOf('Cleaver')} card, in order. Your head picks them up. The next one you need is circled in the water.`,
     note:'The first two can be any letters. The last two pair with them, A with U and G with C, closing the fold.', done:() => cleaverReady() || has(me, 'Cleaver')},
-  {title:'Fold', text:() => `All ten letters. ${touchy() ? 'Tap Fold' : 'Press Space or Fold'} to fold them into a Cleaver.`,
+  {title:'Fold', text:() => `All ten letters. ${touchy() ? 'Tap Fold' : 'Press Space or Fold'} to fold them into a ${SEG.nameOf('Cleaver')}.`,
     note:'A new kind of segment scores 3 points.', done:() => has(me, 'Cleaver')},
-  {title:'Cut', text:() => 'Cleaver spikes damage what they touch. Swim close past the strand labelled Practice: one hit damages a segment, a second cuts it off.',
+  {title:'Cut', text:() => `${SEG.nameOf('Cleaver')} spikes damage what they touch. Swim close past the strand labelled Practice: one hit damages a segment, a second cuts it off.`,
     note:'The letters of what you cut land beside you.', enter:() => { pinned = null; addTarget(); }, done:() => me.stats.cuts > 0}];
 const cleaverReady = () => RS.parseRecipes(me.s.tail).some(g => g.fn === 'Cleaver');   /* read as a player's Fold reads it */
 function startLesson(){
@@ -579,7 +579,7 @@ function nextStep(){
   if (L.net && L.i >= lessonSteps().length){
     /* in a room: a closing note on the coach card, then back to playing */
     $('coachN').textContent = ''; $('coachT').textContent = "You're ready";
-    $('coachX').textContent = 'Each new kind of segment scores 3, a repeat 1. Cleaver spikes damage rivals, then cut what is damaged; others can cut you too. Recipes says what the rest do.';
+    $('coachX').textContent = `Each new kind of segment scores 3, a repeat 1. ${SEG.nameOf('Cleaver')} spikes damage rivals, then cut what is damaged; others can cut you too. Recipes says what the rest do.`;
     $('coachNote').textContent = net.lobby ? 'Practise here until the host starts the game.' : ''; $('coachTip').hidden = true;
     try { localStorage.setItem('soup.learned', '1'); } catch(e){} learned = true;
     setTimeout(() => { if (lesson && lesson.net){ lesson = null; $('coach').hidden = true; for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint'); } }, 9000); return;
@@ -625,7 +625,7 @@ function lessonTick(dt){
     L.best = Math.min(Math.max(L.best || 0, pr.k), tail.length);
     const off = pr.k < L.best;
     tip.hidden = !off;
-    if (off) tip.textContent = `That letter does not fit the Cleaver. ${touchy() ? 'Drop' : 'Drop (X)'} takes it back off.`;
+    if (off) tip.textContent = `That letter does not fit the ${SEG.nameOf('Cleaver')}. ${touchy() ? 'Drop' : 'Drop (X)'} takes it back off.`;
     if (L.i === 2 && pinned !== 'Cleaver') pinned = 'Cleaver';
   }
   if (L.i === 2 && !L.net){
@@ -651,7 +651,7 @@ function finishLesson(){
   $('sheet').innerHTML = `<h2>You're ready</h2>
     <ol class="steps">
       <li>Your score is your strand's complexity: each new kind of segment scores 3, a repeat 1. The most complex strand after ten minutes wins.</li>
-      <li>Seven kinds to build. Recipes says what each one does: a Membrane shields the segments beside it, a Joiner takes in drifting fragments, a Repairer mends damage.</li>
+      <li>Seven kinds to build. Recipes says what each one does: Protect shields the segments beside it, Attach takes in drifting fragments, Repair mends damage.</li>
       <li>Others can cut you too. Bots each have a personality; press T to see what they are thinking.</li>
       <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers. Explore.</li>
     </ol>
@@ -1152,7 +1152,7 @@ function draw(t){
   MAP.drawWarnings(tx, camX, camY, vw, vh, t, SEG.warnEarly(working(fp)), (text, x, y) => label(tx, text, x, y, T.ink, 13));
   for (const f of L.frags){
     const h = f.s.head; if (whole || !seen(h.x, h.y, 200)) continue;
-    label(tx, f.owner === 0 ? 'your lost piece' : 'fragment', h.x, h.y - 16, T.muted, 12);
+    label(tx, fragName(f), h.x, h.y - 16, T.muted, 12);
   }
   drawIceMending(t);
   for (const e of fx){
@@ -1197,6 +1197,11 @@ function draw(t){
 
 /* ---------- interface ---------- */
 let pinned = 'Cleaver';
+/* a fragment is labelled with the segments it carries, not 'fragment' */
+function fragName(f){
+  const fns = (f.s.functions || []).filter(g => g.fn).map(g => SEG.nameOf(g.fn)), what = fns.length ? fns.join(' · ') : 'letters';
+  return f.owner === 0 ? 'your lost ' + what : what;
+}
 /* the recipe the tail is closest to finishing, or the one you tapped */
 /* progress allows one wrong letter (it would fold into a weaker, or luckier, segment); a mistake counts against a recipe
    when choosing which one you are following */
@@ -1272,7 +1277,7 @@ const icon = fn => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill=
 function buildList(){
   const list = LIST_ORDER.map(n => FNS.find(f => f.fn === n)).filter(Boolean).concat(FNS.filter(f => !LIST_ORDER.includes(f.fn)));
   $('recipes').innerHTML = list.map(f => `<li><button type="button" class="rec" data-f="${f.fn}" aria-pressed="false" title="${f.does.replace(/"/g, '&quot;')}">`
-    + `<span class="hd"><span class="nm">${icon(f.fn)}${f.fn}</span><span class="key">${recipeLen(f.fn)} letters</span></span>`
+    + `<span class="hd"><span class="nm">${icon(f.fn)}${SEG.nameOf(f.fn)}</span><span class="key">${recipeLen(f.fn)} letters</span></span>`
     + `<span class="slots" id="sl-${f.fn.replace(/\W/g, '')}"></span>`
     + `<span class="does">${SHORT[f.fn] || f.does}</span></button></li>`).join('');
   $('recipes').addEventListener('click', e => {
@@ -1308,9 +1313,9 @@ function renderUI(){
     const off = missNote(tr.fn, tr.p);
     const badge = (ready.length ? '<span class="go">Fold</span>' : nxt ? `<span class="nx b${nxt}">next <b>${nxt}</b></span>` : '<span class="nx">next <b>?</b></span>')
       + (off ? `<span class="off">1 off · ${off}</span>` : '');
-    card.innerHTML = `<span class="hd"><span>${tr.fn}</span>${badge}${ready.length ? '' : `<span class="meta">${tr.p.k}/${recipeLen(tr.fn)}</span>`}</span>`
+    card.innerHTML = `<span class="hd"><span>${SEG.nameOf(tr.fn)}</span>${badge}${ready.length ? '' : `<span class="meta">${tr.p.k}/${recipeLen(tr.fn)}</span>`}</span>`
       + `<span class="row">${strays}<span class="slots">${slotsHtml(tr.fn, tr.p)}</span></span>`;
-    card.setAttribute('aria-label', `${tr.fn}, ${tr.p.k} of ${recipeLen(tr.fn)} letters${ready.length ? ', ready to fold' : ''}. Open recipes.`);
+    card.setAttribute('aria-label', `${SEG.nameOf(tr.fn)}, ${tr.p.k} of ${recipeLen(tr.fn)} letters${ready.length ? ', ready to fold' : ''}. Open recipes.`);
   }
   $('bFold').classList.toggle('go', ready.length > 0); $('bFold').classList.toggle('pulse', ready.length > 0);
   if (panelOpen){
@@ -1321,7 +1326,7 @@ function renderUI(){
       btn.setAttribute('aria-pressed', pinned === f.fn);
     });
     const fl = me.s.functions;
-    $('mine').innerHTML = '<span class="seg core">Core</span>' + fl.map(f => `<span class="seg ${f.damaged ? 'dmg' : ''}${SEG.lucky(f) ? ' lucky' : SEG.strength(f) < 1 ? ' weak' : ''}"${SEG.strength(f) !== 1 ? ` title="${SEG.strengthNote(f)}"` : ''}>${f.fn}${SEG.strength(f) !== 1 ? `<span class="st">${Math.round(SEG.strength(f) * 100)}%</span>` : ''}${f.bonus ? ' +' + f.bonus : ''}${f.jstate ? `<span class="st">${f.jstate === 'armed' ? 'armed' : 'fused'}</span>` : ''}</span>`).join('');
+    $('mine').innerHTML = '<span class="seg core">Core</span>' + fl.map(f => `<span class="seg ${f.damaged ? 'dmg' : ''}${SEG.lucky(f) ? ' lucky' : SEG.strength(f) < 1 ? ' weak' : ''}"${SEG.strength(f) !== 1 ? ` title="${SEG.strengthNote(f)}"` : ''}>${SEG.nameOf(f.fn)}${SEG.strength(f) !== 1 ? `<span class="st">${Math.round(SEG.strength(f) * 100)}%</span>` : ''}${f.bonus ? ' +' + f.bonus : ''}${f.jstate ? `<span class="st">${f.jstate === 'armed' ? 'armed' : 'fused'}</span>` : ''}</span>`).join('');
     $('mineN').textContent = `${me.s.length}/${RS.MAXLEN}`;
   }
 }
@@ -1452,7 +1457,7 @@ function soundPanel(){
     + `<label class="lk"><span>Volume</span><input type="range" id="sxVol" min="0" max="1" step="0.05" value="${SFX.volume}"><output id="sxVolO">${SFX.volume.toFixed(2)}</output></label>`
     + `<label class="lk"><span>Master trim</span><input type="range" id="sxMaster" min="0" max="2" step="0.05" value="${SFX.master}"><output id="sxMasterO">${SFX.master.toFixed(2)}</output></label>`
     + `<div class="tuneHead">Letters: one sound at four pitches</div><div class="row">${[...'AGUC'].map(b => `<button class="btn" type="button" data-sxbase="${b}">${b}</button>`).join('')}</div>`
-    + `<div class="tuneHead">Folds: a chord for each segment</div><div class="row">${SEG.LIST.map(s => `<button class="btn" type="button" data-sxfold="${s.fn}">${s.fn}</button>`).join('')}<button class="btn" type="button" data-sxfold="Mover" data-lucky="1">lucky</button></div>`
+    + `<div class="tuneHead">Folds: a chord for each segment</div><div class="row">${SEG.LIST.map(s => `<button class="btn" type="button" data-sxfold="${s.fn}">${s.name}</button>`).join('')}<button class="btn" type="button" data-sxfold="Mover" data-lucky="1">lucky</button></div>`
     + `<div class="tuneHead">Every sound: ▶ plays it, the slider is how loud</div>${SFX.NAMES.map(row).join('')}`
     + `<pre id="sxStats"></pre><p class="fine">▶ plays even while sound is off. Somebody else's events use the same sounds, quieter with distance. To make a value everyone's default, put it in SOUNDS in sfx.js. The <a href="/lab/sfx.html" target="_blank" rel="noopener">sound lab</a> shows each sound's shape.</p>`;
 }
@@ -1633,7 +1638,7 @@ function tuneRows(fn){
 }
 function tunePanel(){
   const changed = SEG.tuneChanged();
-  return `<div class="row">${SEG.LIST.map(s => `<button class="btn" type="button" data-tseg="${s.fn}" aria-pressed="${s.fn === tuneSeg}">${s.fn}${changed[s.fn] ? ' •' : ''}</button>`).join('')}</div>`
+  return `<div class="row">${SEG.LIST.map(s => `<button class="btn" type="button" data-tseg="${s.fn}" aria-pressed="${s.fn === tuneSeg}">${s.name}${changed[s.fn] ? ' •' : ''}</button>`).join('')}</div>`
     + `<div id="tuneBody">${tuneRows(tuneSeg)}</div>`
     + `<div class="row"><button class="btn" type="button" id="tuReset">Reset ${tuneSeg}</button><button class="btn" type="button" id="tuResetAll">Reset all segments</button><button class="btn" type="button" id="tuCopy">Copy settings</button></div>`
     + `<p class="fine">${net ? 'In a room, only “How it looks” changes here: the server runs the game. Try game values in single player.' : 'Game values apply to this single-player game. Changes are remembered on this device; • marks a changed segment.'}</p>`;
@@ -1761,8 +1766,8 @@ const STRAND_SLIDERS = [['outlineOp', 'Outline opacity', 0, 1, 0.02], ['outlineW
   ['gooOp', 'Goo fill opacity', 0, 1, 0.02], ['gooSize', 'Goo width', 6, 60, 1],
   ['spineOp', 'Backbone opacity', 0, 1, 0.02], ['spineW', 'Backbone width ×', 0.5, 4, 0.25],
   ['baseOp', 'Letter opacity', 0, 1, 0.02], ['stemW', 'Stem width ×', 0.5, 4, 0.25], ['dotSize', 'Dot size ×', 0.5, 2, 0.05]];
-const STRAND_CHOICES = [['goo', 'Goo', [['memFill', 'filled at Membranes'], ['outline', 'outline'], ['fill', 'fill'], ['both', 'both'], ['off', 'off']]],
-  ['gooCover', 'Goo along', [['all', 'whole strand'], ['mem', 'Membranes only']]],
+const STRAND_CHOICES = [['goo', 'Goo', [['memFill', 'filled at Protect'], ['outline', 'outline'], ['fill', 'fill'], ['both', 'both'], ['off', 'off']]],
+  ['gooCover', 'Goo along', [['all', 'whole strand'], ['mem', 'Protect only']]],
   ['backbone', 'Backbone', [['wire', 'wire'], ['ribbon', 'ribbon'], ['none', 'none']]]];
 const strandChanged = () => { const o = {}; for (const k in STRAND_BASE) if (strandLook[k] !== STRAND_BASE[k]) o[k] = strandLook[k]; return o; };
 function strandPanel(){

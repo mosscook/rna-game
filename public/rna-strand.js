@@ -155,8 +155,8 @@ function recipeAt(s, k){
 const UNIT_TEXT = {
   Cleaver:'one long arm that folds into two opposing spikes', Mover:'two arms side by side', Membrane:'three or more arms side by side',
   Joiner:'a cheap 7-letter hairpin with a GGA loop. At the tail it is a mouth that grabs fragments; once one attaches right behind it, it fuses around that segment and adds +1',
-  Detector:'pricey like the Repairer: one long run that folds back on itself twice, with ACA at each turn. Its middle pairs with both sides, so the strand arcs out, runs back along the spine and arcs out the other way, closing into a circle',
-  'Self-cutter':'a cheap 7-letter hairpin with a UAG loop. It leaves the strand as a ring, slides up to the structure ahead, squeezes it off, and both burst into loose letters', Repairer:'a cheap 7-letter hairpin with an ACU loop, as cheap as a Joiner. It leaves the strand and splits into two odd-shaped helpers that travel up the strand once, mending damaged structures and clearing away junk and loose letters, then dissolve at the 5′ end'
+  Detector:'pricey like Repair: one long run that folds back on itself twice, with ACA at each turn. Its middle pairs with both sides, so the strand arcs out, runs back along the spine and arcs out the other way, closing into a circle',
+  'Self-cutter':'a cheap 7-letter hairpin with a UAG loop. It leaves the strand as a ring, slides up to the structure ahead, squeezes it off, and both burst into loose letters', Repairer:'a cheap 7-letter hairpin with an ACU loop, as cheap as Attach. It leaves the strand and splits into two odd-shaped helpers that travel up the strand once, mending damaged structures and clearing away junk and loose letters, then dissolve at the 5′ end'
 };
 /* Repairer: two GAC-loop hairpins side by side with different stem lengths (3 to 6 pairs) */
 function repairersOf(s){
@@ -1317,7 +1317,7 @@ function makeStrand(stage, opts){
     $('gooL').style.display = outOn && gooAny && !stage.canvasGoo ? '' : 'none';
     outline.on = outOn && gooAny; outline.w = gw + edge * 2; outline.inner = gw;
     outline.fill = fillOn && gooAny; outline.op = S.gooOpacity; outline.mem = S.goo === 'memFill';
-    labelEls.forEach((t, k) => { const m = fold.tags[k]; t.textContent = !m || !m.fn ? '' : m.fused ? 'Joiner fused +1' : m.bonus ? m.fn + ' +' + m.bonus : m.fn; });
+    labelEls.forEach((t, k) => { const m = fold.tags[k]; t.textContent = !m || !m.fn ? '' : m.fused ? SEG.nameOf('Joiner') + ' fused +1' : m.bonus ? SEG.nameOf(m.fn) + ' +' + m.bonus : SEG.nameOf(m.fn); });
     $('labels').style.display = S.labels || (S.pairing === 'parts' && S.decor) ? '' : 'none';
     $('hull').style.display = S.pairing === 'parts' && S.decor ? '' : 'none';
     $('hull').setAttribute('stroke-width', S.lineW);
