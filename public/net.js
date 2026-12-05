@@ -214,7 +214,7 @@ function create(o){
       if (aim && meId != null && watchId == null && t - lastSend > 1 / 15 && (!lastAim || Math.abs(aim.x - lastAim.x) + Math.abs(aim.y - lastAim.y) > 1 || t - lastSend > 0.5)){
         ws.send(JSON.stringify({t:'i', x:Math.round(aim.x), y:Math.round(aim.y)})); lastSend = t; lastAim = {x:aim.x, y:aim.y};
       }
-      if (!update.pingT || t - update.pingT > 2){ update.pingT = t; ws.send(JSON.stringify({t:'ping', at:t})); }
+      if (!update.pingT || t - update.pingT > 2){ update.pingT = t; ws.send(JSON.stringify({t:'ping', at:t, rtt:Math.round(rtt * 1000) / 1000, d:DELAY})); }
     }
     if (offset == null) return;
     const rt = t + offset - DELAY;
@@ -223,6 +223,7 @@ function create(o){
       if (mm.id === meId){
         if (mm.alive && mm.shown && state === 'play'){
           if (mm.cx || mm.cy){ const k = Math.min(1, dt * 12), dx = mm.cx * k, dy = mm.cy * k, h = mm.s.head; mm.s.setHead(h.x + dx, h.y + dy); mm.cx -= dx; mm.cy -= dy; if (Math.abs(mm.cx) + Math.abs(mm.cy) < 0.05) mm.cx = mm.cy = 0; }
+          mm.s.setTime(t + offset);   /* the room's time now: the same wave as the server's copy of your strand */
           predict(mm, dt, aim);
         }
         else if (mm.buf.length){ const b = mm.buf[mm.buf.length - 1]; if (!mm.shown && mm.alive){ mm.s.place(b.x, b.y, b.h); mm.shown = true; } mm.s.follow(dt, b.x, b.y, b.h, {moving:b.mv, limp:b.lp}); }
@@ -231,6 +232,7 @@ function create(o){
       if (!mm.alive) continue;
       const p = sample(mm.buf, rt); if (!p) continue;
       if (!mm.shown){ mm.s.place(p.x, p.y, p.h); mm.shown = true; }
+      mm.s.setTime(rt);   /* drawn as the server had it at rt: wave and wobble too */
       mm.s.follow(dt, p.x, p.y, p.h, {moving:p.mv, limp:p.lp});
     }
     for (const f of F.values()){
@@ -239,7 +241,7 @@ function create(o){
       if (!f.buf.length || f.gone) continue;
       const p = sample(f.buf, rt);
       if (!f.shown){ f.s.place(p.x, p.y, p.h); f.shown = true; }
-      f.s.follow(dt, p.x, p.y, p.h, {moving:0.2, limp:0});
+      f.s.setTime(rt); f.s.follow(dt, p.x, p.y, p.h, {moving:0.2, limp:0});
       if (f.fresh != null){
         /* run the pulse and fade on here between snapshots, from what the last one said */
         const SG = window.SoupSegments, el = now() - f.cutAt;

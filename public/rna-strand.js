@@ -752,7 +752,7 @@ function makeStrand(stage, opts){
       put(u.start + k, ax + nx * Math.cos(ph) * r, ay + ny * Math.cos(ph) * r, Math.sin(ph) * r, ax, ay);
     }
   }
-  let clock = 0;
+  let clock = 0, pinnedClock = null;
   function layoutTrail(dt){ if (S.twist) layoutTrail3D(dt); else layoutTrail2D(dt); }
   function layoutTrail2D(dt){
     const n = N.length; if (!n) return;
@@ -1216,7 +1216,9 @@ function makeStrand(stage, opts){
     ctrl = ctrl || {};
     updateCutter(dt);
     updateRepair(dt);
-    clock += dt;
+    /* a room pins every strand's clock to the server's time (setTime), so the body's wave and the arms' wobble have the
+       same phase on every screen and on the server, where hits are checked */
+    if (pinnedClock != null){ clock = pinnedClock; pinnedClock = null; } else clock += dt;
     if (ctrl.pos){
       /* follow: the head is placed where a server says it is (multiplayer mirrors); the body follows as usual */
       head.x = ctrl.pos.x; head.y = ctrl.pos.y; if (ctrl.pos.h != null) heading = ctrl.pos.h;
@@ -1519,6 +1521,8 @@ function makeStrand(stage, opts){
 
   const api = {
     step, cruise,
+    /* the clock the next step uses (seconds; a room's shared time), instead of adding dt to this strand's own */
+    setTime(t){ pinnedClock = t; },
     /* drive the strand from outside: put the head at (x, y) facing h; moving and limp are 0..1 */
     follow:(dt, x, y, h, o) => step(dt, {pos:{x, y, h}, moving:o && o.moving, limp:o && o.limp}),
     /* lay the strand along a path you give, head at pts[0] (a logo, a diagram): its own wave and twist still play,

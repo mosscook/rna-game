@@ -23,6 +23,10 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const RECIPES = RS.RECIPES;
 const recipeLen = fn => RECIPES[fn].length + 4;
 const FN_NAMES = SEG.names;
+/* the size of a letter, which sets the size of every strand. The page draws with it and a room's server checks hits
+   with it, so they must be the same: SoupSim.GLYPH is the one place it is set */
+const GLYPH = 4;
+RS.S.glyphSize = GLYPH; RS.restyle('glyphSize');
 const BOT_COLS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'];
 
 /* the line of science a player gets the first time they reach each kind of place (biomes.js) */
@@ -356,8 +360,53 @@ function create(opts){
     }
   }
 
+  /* ---------- hit checks: recent positions ----------
+     Each live strand keeps its letters' positions for the last HIST_N steps (newest last). histAt(p, k, i) is letter i
+     k steps ago, or null if the strand changed length since (a fold, a cut: then only the present is used) */
+  const HIST_N = 12, LAG_MAX = 0.25, SWEEP_MAX = 80;
+  function record(p){
+    const n = p.s.nodes, xy = new Float32Array(n.length * 2);
+    for (let i = 0; i < n.length; i++){ xy[2 * i] = n[i].x; xy[2 * i + 1] = n[i].y; }
+    const h = p.hist || (p.hist = []); h.push(xy); if (h.length > HIST_N) h.shift();
+  }
+  function histAt(p, k, i){
+    const h = p.hist; if (!h || h.length < k + 1) return null;
+    const xy = h[h.length - 1 - k]; if (xy.length !== p.s.nodes.length * 2 || i * 2 >= xy.length) return null;
+    return {x:xy[2 * i], y:xy[2 * i + 1]};
+  }
+  /* the first letter of b that a tip reached this step: the tip went from pa to na while each letter of b went from
+     where it was back+1 steps ago to where it was back steps ago. Closest approach of that relative motion, within R */
+  function touch(na, pa, b, back, R){
+    const n = b.s.nodes, h = b.hist, ok = h && h.length >= back + 2 && h[h.length - 1 - back].length === n.length * 2 && h[h.length - 2 - back].length === n.length * 2;
+    const now = ok ? h[h.length - 1 - back] : null, was = ok ? h[h.length - 2 - back] : null;
+    const R2 = R * R;
+    for (let j = 0; j < n.length; j++){
+      const bx = now ? now[2 * j] : n[j].x, by = now ? now[2 * j + 1] : n[j].y;
+      const qx = was ? was[2 * j] : bx, qy = was ? was[2 * j + 1] : by;
+      const x1 = na.x - bx, y1 = na.y - by, x0 = pa.x - qx, y0 = pa.y - qy;
+      if ((x0 > R && x1 > R) || (x0 < -R && x1 < -R) || (y0 > R && y1 > R) || (y0 < -R && y1 < -R)) continue;
+      const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+      /* a jump (a respawn, a geyser throw) is not swept: only where things are now counts */
+      const t = L2 > 1e-6 && L2 < SWEEP_MAX * SWEEP_MAX ? clamp(-(x0 * dx + y0 * dy) / L2, 0, 1) : 1;
+      const cx = x0 + dx * t, cy = y0 + dy * t;
+      if (cx * cx + cy * cy <= R2) return j;
+    }
+    return -1;
+  }
+  /* a touch that cannot strike: a small cold puff, at most every GLANCE_EVERY seconds for each pair */
+  const GLANCE_EVERY = 0.4;
+  function glance(a, b, at){
+    const g = a.glance || (a.glance = new Map()), last = g.get(b.id);
+    if (last != null && simT - last < GLANCE_EVERY) return;
+    g.set(b.id, simT); hooks.fx({x:at.x, y:at.y, col:'ice', r:14, dur:0.35});
+  }
+
   /* ---------- the step ---------- */
+  /* a room's shared time (seconds): every strand's wave and wobble run from it, so they match every screen */
+  let simT = 0, shared = null;
   function step(dt){
+    simT += dt;
+    if (shared != null){ for (const p of players) if (p.s) p.s.setTime(shared); for (const f of frags) f.s.setTime(shared); }
     /* letters drift on the currents, stay near where they formed, bounce off walls, and boil away in smokers */
     for (let i = nucs.length - 1; i >= 0; i--){
       const q = nucs[i], fl = MAP.flowAt(q.x, q.y), ox = q.x, oy = q.y;
@@ -412,27 +461,33 @@ function create(opts){
       }
     }
 
+    /* where every strand's letters are after this step, for the swept and lag-compensated hit checks below */
+    for (const p of players) if (p.alive) record(p);
     /* Cleavers (anything with tips): each tip damages what it touches; damaged structures, or anything in magnesium, get cut.
-       Not in a room's lobby: it is for practice */
+       Not in a room's lobby: it is for practice.
+       Swept: a tip strikes anything it passed within reach of since the last step, not just where it is now, so a fast
+       strand cannot skip through a rival between steps.
+       Lag compensated: in a room a player sees rivals a little in the past (p.lag seconds, set by the room). Their
+       Cleaver is checked against where the rivals were on their screen, at most LAG_MAX ago (bots see the present) */
     if (cutsOn) for (const a of players){
       if (!a.alive) continue;
+      const back = a.isBot ? 0 : clamp(Math.round((a.lag || 0) / dt), 0, Math.round(LAG_MAX / dt)), ah = a.hist;
       for (const f of working(a)){
         const seg = SEG.get(f.fn); if (!seg || !seg.tips || (a.rest && a.rest.get(f.start) > 0)) continue;
         const R = (seg.hitR || HIT_R) * SEG.strength(f);   /* a stronger Cleaver reaches further, a weak one has to touch closer */
         for (const tip of seg.tips(f)){
           const na = a.s.nodes[tip]; if (!na) continue;
+          const pa = histAt(a, 1, tip) || na;   /* this tip one step ago */
           const oneHit = MAP.saltAt(na.x, na.y);
           for (const b of players){
-            if (b === a || !b.alive || b.inv > 0) continue;
-            const nb = b.s.nodes;
-            for (let j = 0; j < nb.length; j++){
-              if (Math.abs(nb[j].x - na.x) > R || Math.abs(nb[j].y - na.y) > R) continue;
-              if (dist(na.x, na.y, nb[j].x, nb[j].y) > R) continue;
-              const hit = strike(b, j, a, oneHit);
-              /* a cut: this Cleaver shrinks and rests while it grows back */
-              if (hit === 'cut' && a.rest && (seg.rest || 0) > 0){ a.rest.set(f.start, seg.rest); a.s.setRest(f.start, 1); }
-              if (hit) break;
-            }
+            if (b === a || !b.alive) continue;
+            const j = touch(na, pa, b, back, R);
+            if (j < 0) continue;
+            /* immune for a moment after a hit (or a respawn): show that the touch glanced off, rather than nothing */
+            if (b.inv > 0){ glance(a, b, b.s.nodes[j] || na); continue; }
+            const hit = strike(b, j, a, oneHit);
+            /* a cut: this Cleaver shrinks and rests while it grows back */
+            if (hit === 'cut' && a.rest && (seg.rest || 0) > 0){ a.rest.set(f.start, seg.rest); a.s.setRest(f.start, 1); }
             if (a.rest && a.rest.get(f.start) > 0) break;
           }
           if (a.rest && a.rest.get(f.start) > 0) break;
@@ -637,6 +692,8 @@ function create(opts){
   return {MAP, BOTS, stage, get W(){ return W; }, get H(){ return H; }, get world(){ return worldOpt; }, ROUND, MAXLOOSE, ZONE_FIRST, FN_NAMES,
     reset, start, step, addHuman, leave, fold, drop, spawnFrag, spawnNuc, NUC_FADE, strike, uvFlash, impact, geyserBurst, complexity, standings,
     working, has, countFn, shieldFor, recipeLen,
+    /* a room sets its time before each step (seconds since the room began, the same as its snapshots' k / HZ) */
+    setTime(t){ shared = t; },
     setMinStrands(n){ minStrands = n; fillBots(); },
     /* a room's lobby settings, changed while it runs: free letters, fragments and environmental effects on or off */
     setLobby(o){
@@ -649,5 +706,5 @@ function create(opts){
     get lobby(){ return lobby; }, get nucTarget(){ return nucTarget; }, set nucTarget(v){ nucTarget = v; }, get timeLeft(){ return timeLeft; }, set timeLeft(v){ timeLeft = v; }, get state(){ return state; }, get seed(){ return seed; }, get mapEv(){ return mapEv; }};
 }
 
-return {create, recipeLen, RECIPES, ZONE_FIRST, FN_NAMES, BOT_COLS, SEG};
+return {create, GLYPH, recipeLen, RECIPES, ZONE_FIRST, FN_NAMES, BOT_COLS, SEG};
 })();

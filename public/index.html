@@ -1884,7 +1884,7 @@ document.addEventListener('keydown', e => {
 /* ---------- boot ---------- */
 function start(){
   /* the lab's look, a little larger so strands read at game scale */
-  RS.S.glyphSize = 4; applyStrandLook(); RS.restyle();
+  RS.S.glyphSize = window.SoupSim.GLYPH; applyStrandLook(); RS.restyle();
   readTokens(); buildList(); devSetup();
   setGraphics(prefs.gfx, false);
   syncSound();

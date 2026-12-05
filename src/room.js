@@ -118,6 +118,7 @@ export class GameRoom extends DurableObject {
     this.sendHost(false);
     if (this.sim.state === 'over'){ this.overT -= TICK; if (this.overT <= 0) return this.toLobby(true, true); }
     if (this.lobby && this.autoAt && Date.now() >= this.autoAt) return this.startGame();
+    this.sim.setTime(this.k / HZ);   /* the time its snapshots carry: pages run every strand's wave from it too */
     this.sim.step(TICK);
     this.sendChanges();
   }
@@ -179,7 +180,12 @@ export class GameRoom extends DurableObject {
         break;
       case 'f': if (p && this.sim.state === 'play') this.sim.fold(p); break;
       case 'd': if (p && this.sim.state === 'play') this.sim.drop(p); break;
-      case 'ping': if (Number.isFinite(m.at)) this.send(c, {t:'pong', at:m.at}); break;
+      case 'ping':
+        if (Number.isFinite(m.at)) this.send(c, {t:'pong', at:m.at});
+        /* how far in the past this player sees rivals (the page's drawing delay plus a round trip): their Cleaver's hits
+           are checked against where rivals were then (sim.js caps it) */
+        if (c.p && Number.isFinite(m.rtt) && Number.isFinite(m.d)) c.p.lag = Math.max(0, Math.min(0.5, m.d + m.rtt));
+        break;
       case 'start': if ((this.lobby || this.sim.state === 'over') && c === this.host()) this.startGame(); break;
       case 'auto': if (c === this.host()){ this.auto = !!m.on; if (!this.auto) this.autoAt = 0; this.sendHost(true); } break;
       /* the host turns the lobby's practice bots on or off: they join or leave right away */
