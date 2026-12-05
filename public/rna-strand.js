@@ -261,7 +261,7 @@ function spikeIdx(m){ const L = m.end - m.start; return {tA:Math.round(L / 4), C
 function spikeShape(m){
   /* rest: 1 while resting after a cut (a stub, an eighth of its length), back to 0 as it regrows */
   const SG = window.SoupSegments, stub = SG && SG.get('Cleaver') ? SG.get('Cleaver').stub : 0.12;
-  const g = 1 - (1 - stub) * Math.min(1, Math.max(0, m.rest || 0)), {tA, C, tB, L} = spikeIdx(m), Lu = S.spikeLen * g, Lb = (S.spikeLenB == null ? S.spikeLen : S.spikeLenB) * g, sl = S.spikeSlope * g;
+  const g = 1 - (1 - stub) * Math.min(1, Math.max(0, m.rest || 0)), {tA, C, tB, L} = spikeIdx(m), pw = m.pow == null ? 1 : Math.max(0.5, Math.min(1.5, m.pow)), Lu = S.spikeLen * g * pw, Lb = (S.spikeLenB == null ? S.spikeLen : S.spikeLenB) * g * pw, sl = S.spikeSlope * g;
   /* the second spike (the one whose arm runs back to the spine) reads bigger, so it is drawn a little shorter */
   const P = [[0, -1], [Lu, -0.5 + sl], [0, 0], [-Lb, 0.5 + sl], [0, 1]], K = [0, tA, C, tB, L], out = [];
   for (let seg = 0; seg < 4; seg++){
@@ -302,6 +302,15 @@ function recipeMatch(s, k, fn){
    are harmful (50%), a third mild (85%), and about one in six an improvement (125%). The effect depends only on the
    segment, the position and the letter, so it is the same in every game: a class can discover the good ones. */
 const WOBBLE = {GU:true, UG:true};
+/* the stem's bonds: a recipe's two stem pairs can be G–C (three hydrogen bonds) or A–U (two). Each G–C pair makes the
+   segment sturdier: two A–U pairs 85% strength, one of each 100%, two G–C pairs 115%. A wobble or mismatched pair counts
+   as A–U here (its mistake is already counted in q). Strength = q (mistakes, UV) × bond */
+const BOND = [0.85, 1, 1.15];
+function bondOf(s, start, end){
+  let gc = 0;
+  for (let i = 0; i < 2; i++){ const a = s[start + i], b = s[end - i]; if ((a === 'G' || a === 'C') && COMP[a] === b) gc++; }
+  return BOND[gc];
+}
 const MUT_BETTER = 1.25, MUT_MILD = 0.85, MUT_HARM = 0.5, STEM_WOBBLE = 0.9, STEM_MISS = 0.7;
 function mutationEffect(fn, pos, letter){
   let h = 2166136261; for (const ch of `${fn}:${pos}:${letter}`){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
@@ -378,7 +387,15 @@ function bladeShape(m){
   }
   return out;
 }
+/* a segment's shape shows its strength: a Cleaver's spikes grow or shrink with it; other shapes reach further out from the
+   spine when strong and sit closer when weak */
 function shapeOf(m){
+  const out = baseShape(m), p = m.pow;
+  if (p == null || p === 1 || (S.cleaverSpikes && isCleaver(m))) return out;
+  const v = 0.5 + 0.5 * Math.max(0.5, Math.min(1.5, p));
+  return out.map(q => q && [q[0], q[1] * v]);
+}
+function baseShape(m){
   if (m.kind === 'detector') return detGeom(m).map(g => [g.y / LB, g.x / W]);
   if (S.cleaverSpikes && isCleaver(m)) return spikeShape(m);
   if (m.sparse) return bladeShape(m);
@@ -561,6 +578,8 @@ function makeStrand(stage, opts){
       else { h.jstate = 'spent'; units.splice(units.indexOf(u), 1); }
     }
     units.sort((x, y) => x.start - y.start); mods.sort((x, y) => x.start - y.start);
+    /* each working segment's strength, for its shape */
+    for (const u of units){ const sg = segs.find(x => x.start === u.start), pw = (sg && sg.q != null ? sg.q : 1) * bondOf(seq, u.start, u.end); u.pow = pw; for (const h of u.arms || []) h.pow = pw; }
     let g = 0;
     mods.forEach((m, k) => { const prev = mods[k - 1], u = units.find(u => u.kind === 'tandem' && u.arms.includes(m)); m.grp = u && prev && u.arms.includes(prev) ? prev.grp : g++; });
     return {arms, clamps:[], units, mods, junk};
@@ -1525,10 +1544,18 @@ function makeStrand(stage, opts){
       if (from >= seq.length) return [];
       const made = parseRecipes(seq.slice(from).join(''), exact).map(g => segOf(Object.assign({}, g, {start:g.start + from, end:g.end + from})));
       segs = segs.concat(made); setSeq(seq.slice());
+      for (const g of made) if (g.fn) g.b = bondOf(seq, g.start, g.end);
       emit('folded', {made:made.map(g => ({fn:g.fn, letters:seq.slice(g.start, g.end + 1).join('')}))});
       return made;
     },
     get segments(){ return segs.map(g => ({fn:g.fn, start:g.start, end:g.end, q:g.q, miss:g.miss})); },
+    /* UV can strengthen a working segment: +25% strength (q), up to 125%. Returns whether it did */
+    boostAt(i){
+      const g = segs.find(x => x.fn && x.start === i);
+      if (!g || g.end >= seq.length || (g.q != null ? g.q : 1) >= 1.25) return false;
+      g.q = Math.min(1.25, Math.round(((g.q != null ? g.q : 1) + 0.25) * 100) / 100); g.uv = true;
+      setSeq(seq.slice()); styleDirty = true; return true;
+    },
     get tail(){ const from = segs.length ? segs[segs.length - 1].end + 1 : 0; return seq.slice(from).join(''); },
     /* take the last letter off if it is loose; returns it */
     dropLast(){ const from = segs.length ? segs[segs.length - 1].end + 1 : 0; if (seq.length <= from) return null; const b = seq[seq.length - 1]; removeRange(seq.length - 1, seq.length - 1); return b; },
@@ -1589,7 +1616,7 @@ function makeStrand(stage, opts){
     get length(){ return seq.length; },
     get head(){ return head; }, get heading(){ return heading; }, get moving(){ return moving; }, get limp(){ return limp; },
     get nodes(){ return N; }, get fold(){ return fold; }, get pairs(){ return pairs; },
-    get functions(){ return (fold.units || []).map(u => { const g = segs.find(x => x.start === u.start); return {fn:u.fn, start:u.start, end:u.end, damaged:rangeDamaged(u), bonus:u.bonus || 0, jstate:u.jstate || null, q:g ? g.q : 1, miss:g ? g.miss : null}; }); },
+    get functions(){ return (fold.units || []).map(u => { const g = segs.find(x => x.start === u.start); return {fn:u.fn, start:u.start, end:u.end, damaged:rangeDamaged(u), bonus:u.bonus || 0, jstate:u.jstate || null, q:g ? g.q : 1, b:u.fn ? bondOf(seq, u.start, u.end) : 1, miss:g ? g.miss : null, uv:!!(g && g.uv)}; }); },
     get helpers(){ return helpers; }, get repEv(){ return repEv; }, get cutter(){ return cut; },
     get damaged(){ return dmg; }
   };
@@ -1597,7 +1624,7 @@ function makeStrand(stage, opts){
   return api;
 }
 
-return {S, DEFAULTS, COLOR_KEYS, BASES, COMP, HB, PURINE, COLOR, SLOTS, MAXLEN, UNIT_TEXT,
+return {bondOf, BOND, S, DEFAULTS, COLOR_KEYS, BASES, COMP, HB, PURINE, COLOR, SLOTS, MAXLEN, UNIT_TEXT,
   RECIPES, recipeLen, recipeMatch, recipeMatchLoose, mutationEffect, parseRecipes, recipeNeed, recipeProgress, recipeProgressLoose, recipeSeq,
   createStage, restyle, applyColors, partsFold, buildFn, buildPartsSeven, joinFragment, unitSeq, glyphHref,
   get geo(){ return {GEO, R, LB, D, W}; }};

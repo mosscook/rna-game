@@ -499,7 +499,7 @@ function worldChunkJob(kx, ky){
        brightness and lifted toward white by wallLine, even in a filled look. At 0 it is drawn like the other outlines */
     if (top === 0){ const la = Math.max(lineA, Math.min(1, wl) * 0.9), a = (1 - Math.abs(e - T[0]) / (grad * lw)) * la;
       if (a > 0){
-        const t = a > 1 ? 1 : a, mm = wl > 0 ? 1 : lineM[0], wh = Math.min(0.6, 0.3 * wl);
+        const t = a > 1 ? 1 : a, mm = wl > 0 ? 1 : lineM[0], wh = Math.min(0.9, 0.3 * wl);   /* up to 90% of the way to white (wallLine 3) */
         const tr = col[0] * mm + (255 - col[0] * mm) * wh, tg = col[1] * mm + (255 - col[1] * mm) * wh, tb = col[2] * mm + (255 - col[2] * mm) * wh;
         r += (tr - r) * t; gg += (tg - gg) * t; b += (tb - b) * t;
       } }
