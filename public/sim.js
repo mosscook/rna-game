@@ -127,7 +127,7 @@ function create(opts){
     const lucky = luckyFold(p, made.filter(g => !g.fn).reduce((n, g) => n + g.end - g.start + 1, 0));
     if (!p.isBot){
       dirty(p);
-      const fns = made.filter(g => g.fn).map(g => { const n = SEG.strengthNote(g); return n ? `${g.fn} (${n})` : g.fn; }), junk = made.filter(g => !g.fn).reduce((n, g) => n + g.end - g.start + 1, 0);
+      const fns = made.filter(g => g.fn).map(g => { const n = SEG.strengthNote(g); return n ? `${SEG.nameOf(g.fn)} (${n})` : SEG.nameOf(g.fn); }), junk = made.filter(g => !g.fn).reduce((n, g) => n + g.end - g.start + 1, 0);
       tell(p, (fns.length ? `Folded: ${fns.join(', ')}.` + (junk ? ` ${plural(junk, 'letter')} matched no recipe and folded into junk.` : '') : `Folded junk: no recipe in that tail.`) + (lucky ? ' ' + lucky : ''));
     }
     return true;
@@ -145,7 +145,7 @@ function create(opts){
     p.stats.lucky = (p.stats.lucky || 0) + 1;
     if (k === 'speed'){ p.boostT = 5; hooks.fx({x:h.x, y:h.y, col:p.col, r:40, dur:0.7}); return 'Lucky fold: a burst of speed for 5 seconds.'; }
     if (k === 'shield'){ p.inv = Math.max(p.inv, 3); hooks.fx({x:h.x, y:h.y, col:'ice', r:50, dur:0.9}); return 'Lucky fold: shielded from hits for 3 seconds.'; }
-    if (k === 'mend'){ const n = p.s.nodes[Math.round((dmg.start + dmg.end) / 2)] || h; hooks.fx({x:n.x, y:n.y, col:'ice', r:46, dur:1.3, kind:'frost'}); p.s.mendAt(dmg.start); dirty(p); return `Lucky fold: your ${dmg.fn} mended.`; }
+    if (k === 'mend'){ const n = p.s.nodes[Math.round((dmg.start + dmg.end) / 2)] || h; hooks.fx({x:n.x, y:n.y, col:'ice', r:46, dur:1.3, kind:'frost'}); p.s.mendAt(dmg.start); dirty(p); return `Lucky fold: your ${SEG.nameOf(dmg.fn)} mended.`; }
     /* pull: letters within 360 px drift toward the head for a moment */
     let n = 0; for (const q of nucs){ const d = dist(h.x, h.y, q.x, q.y); if (d < 360 && d > 1){ q.vx = (h.x - q.x) / d * 140; q.vy = (h.y - q.y) / d * 140; n++; } }
     hooks.fx({x:h.x, y:h.y, col:'sun', r:70, dur:0.8});
@@ -266,7 +266,7 @@ function create(opts){
     p.s.place(x, y, rnd(0, TAU)); giveMover(p); p.s.setOpacity(1); p.fling = null; p.ai.path = null;
     p.alive = true; p.inv = 2.5; p.tx = x; p.ty = y; p.rest = new Map();
     if (p.isBot) BOTS.onRespawn(p);
-    dirty(p); tell(p, 'A new core formed with a single Mover. Start again from there.');
+    dirty(p); tell(p, `A new core formed with a single ${SEG.nameOf('Mover')}. Start again from there.`);
   }
   /* a working shield (a Membrane) next to the struck function takes the hit instead. Membranes side by side stack: a
      Membrane is shielded by a working neighbour Membrane too, and the strengths of the shields on both sides add up */
@@ -292,12 +292,12 @@ function create(opts){
       if (j < b.s.length - b.s.tail.length) return false;
       BOTS.onHit(b, by, false);
       b.s.shedFrom(j); b.inv = 1;
-      dirty(b); tell(b, `${by.name}'s Cleaver knocked loose letters off your tail.`);
+      dirty(b); tell(b, `${by.name}'s ${SEG.nameOf('Cleaver')} knocked loose letters off your tail.`);
       return true;
     }
     let sh = shieldFor(b, st); if (!shieldHolds(sh)) sh = null;
     const tgt = sh ? {fn:sh.fn, start:sh.start, damaged:false} : st;
-    const name = tgt.fn || 'junk arm';
+    const name = SEG.nameOf(tgt.fn) || 'junk arm';
     const n = b.s.nodes[j];
     if (tgt.damaged || (oneHit && !sh)){
       BOTS.onHit(b, by, true);
@@ -308,14 +308,14 @@ function create(opts){
       if (res && res.tail && res.tailNodes.length){ const p0 = res.tailNodes[0], p1 = res.tailNodes[1] || p0, fr = mkFrag(res.tail, res.tailSegs, p0.x, p0.y, Math.atan2(p0.y - p1.y, p0.x - p1.x), b.id); if (fr) fr.fresh = SEG.CUT_FRESH; }
       const lost = res && res.tail ? res.tail.length : 0;
       dirty(b); tell(b, `${by.name} cut you at your ${name}.${lost ? ` ${lost} letters behind it floated free. Touch it with your tail in the next few seconds to take it back (anyone can).` : ''}`);
-      tell(by, `You cut ${b.name}'s ${name}.${lost ? ' What was behind it floated free.' : ''} Your Cleaver shrinks to a stub for ${SEG.CLEAVE_REST} seconds.`);
+      tell(by, `You cut ${b.name}'s ${name}.${lost ? ' What was behind it floated free.' : ''} Your ${SEG.nameOf('Cleaver')} shrinks to a stub for ${SEG.CLEAVE_REST} seconds.`);
       return 'cut';
     }
     BOTS.onHit(b, by, false);
     by.stats.hits++; b.stats.hitsTaken++;
     b.s.damageAt(tgt.start); b.inv = 1.2;
     if (n) puff(n.x, n.y, 'warn', 22);
-    dirty(b); tell(b, sh ? `Your ${sh.fn} took ${by.name}'s hit for your ${st.fn || 'arm'}.` : `${by.name} damaged your ${name}. It stops working until a Repairer mends it. Another hit cuts it off.`);
+    dirty(b); tell(b, sh ? `Your ${SEG.nameOf(sh.fn)} took ${by.name}'s hit for your ${SEG.nameOf(st.fn) || 'arm'}.` : `${by.name} damaged your ${name}. It stops working until a ${SEG.nameOf('Repairer')} mends it. Another hit cuts it off.`);
     tell(by, `You damaged ${b.name}'s ${name}. Hit it again to cut.`);
     return true;
   }
@@ -464,7 +464,7 @@ function create(opts){
       if (!p.isBot){
         dirty(p);
         const fused = p.s.functions.find(u => u.jstate === 'fused');
-        tell(p, `Your ${jaws.fn} took in a fragment of ${add} letters.` + (fused ? ' It fused around what it grabbed: +1.' : ''));
+        tell(p, `Your ${SEG.nameOf(jaws.fn)} took in a fragment of ${add} letters.` + (fused ? ' It fused around what it grabbed: +1.' : ''));
       }
     }
     /* smoker heat, salt pools and ice veins, twice a second */
@@ -482,7 +482,7 @@ function create(opts){
         if (p.inv <= 0) for (let j = 0; j < nn.length; j += 2){
           if (!MAP.smokerAt(nn[j].x, nn[j].y, 60)) continue;
           const st = p.s.structureAt(j);
-          if (st && !st.damaged){ p.s.damageAt(j); puff(nn[j].x, nn[j].y, 'warn', 20); dirty(p); tell(p, `Heat from a black smoker damaged your ${st.fn || 'arm'}.`); break; }
+          if (st && !st.damaged){ p.s.damageAt(j); puff(nn[j].x, nn[j].y, 'warn', 20); dirty(p); tell(p, `Heat from a black smoker damaged your ${SEG.nameOf(st.fn) || 'arm'}.`); break; }
         }
         /* lava: every structure touching it is damaged, and loose letters touching it burn off with everything behind */
         if (p.inv <= 0 && MAP.lavas.length && MAP.lavaNear(p.s.head.x, p.s.head.y, nn.length * 14 + 40)){
@@ -501,7 +501,7 @@ function create(opts){
           const n = nn[Math.round((f.start + f.end) / 2)];
           if (!n || !MAP.saltAt(n.x, n.y) || Math.random() > sb / SEG.strength(f)) continue;
           p.s.damageAt(f.start); puff(n.x, n.y, 'mg', 24);
-          dirty(p); tell(p, `The magnesium in this drying pool dissolved your ${f.fn}. A Repairer, or time in the ice veins, can mend it.`);
+          dirty(p); tell(p, `The magnesium in this drying pool dissolved your ${SEG.nameOf(f.fn)}. A ${SEG.nameOf('Repairer')}, or time in the ice veins, can mend it.`);
         }
         /* the cold slows breakdown: in an ice vein (any ground that mends), damage mends one structure at a time */
         const mends = MAP.cellAt(p.s.head.x, p.s.head.y).mends;
@@ -513,7 +513,7 @@ function create(opts){
               /* frost blooms over the mended structure */
               const nm = p.s.nodes[Math.round((d.start + d.end) / 2)] || p.s.head;
               hooks.fx({x:nm.x, y:nm.y, col:'ice', r:46, dur:1.3, kind:'frost'});
-              p.iceT = 0; p.s.mendAt(d.start); dirty(p); tell(p, `The cold of the ice vein let your ${d.fn} mend.`);
+              p.iceT = 0; p.s.mendAt(d.start); dirty(p); tell(p, `The cold of the ice vein let your ${SEG.nameOf(d.fn)} mend.`);
             }
           }
         } else p.iceT = 0;
@@ -576,9 +576,9 @@ function create(opts){
         const n = p.s.nodes[Math.round((f.start + f.end) / 2)];
         if (!n || f.damaged || dist(n.x, n.y, r.x, r.y) > r.r || MAP.shelterAt(n.x, n.y) || Math.random() > 0.55) continue;
         /* 1 in 4 times the UV strengthens the segment instead (+25%, up to 125%): mutation is how new abilities arise */
-        if (Math.random() < UV_BOOST && p.s.boostAt(f.start)){ better.push(f.fn); continue; }
+        if (Math.random() < UV_BOOST && p.s.boostAt(f.start)){ better.push(SEG.nameOf(f.fn)); continue; }
         { const sh = shieldFor(p, f); if (sh && shieldHolds(sh)) continue; }
-        p.s.damageAt(f.start); hit.push(f.fn);
+        p.s.damageAt(f.start); hit.push(SEG.nameOf(f.fn));
       }
       const from = p.s.length - p.s.tail.length;
       for (let i = from; i < p.s.length; i++){
@@ -601,7 +601,7 @@ function create(opts){
       for (const f of p.s.functions){
         const n = p.s.nodes[Math.round((f.start + f.end) / 2)];
         if (!n || f.damaged || dist(n.x, n.y, m.x, m.y) > m.r || MAP.shelterAt(n.x, n.y) || Math.random() > 0.7) continue;
-        p.s.damageAt(f.start); hit.push(f.fn);
+        p.s.damageAt(f.start); hit.push(SEG.nameOf(f.fn));
       }
       const from = p.s.length - p.s.tail.length;
       for (let i = from; i < p.s.length; i++){ const n = p.s.nodes[i]; if (n && dist(n.x, n.y, m.x, m.y) < m.r){ p.s.shedFrom(i); break; } }
