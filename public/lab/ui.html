@@ -92,7 +92,7 @@
         <span class="letter" style="--c:var(--base-a);left:62%;top:30%">A</span>
         <span class="letter" style="--c:var(--base-u);left:30%;top:62%">U</span>
         <div class="hud float"><b id="time">7:42</b><span class="sc"><b id="score">9</b><small>complexity</small></span><span id="rank">2nd</span><span id="zone">Tide-pool lagoon</span></div>
-        <button class="trk float" type="button"><span class="hd"><span>Cleaver</span><span class="nx bG">next <b>G</b></span><span class="meta">4/10</span></span><span class="row"><span class="slots"><span class="sl done bA">A</span><span class="sl done bG">G</span><span class="sl bC gap done">C</span><span class="sl bU done miss">A</span><span class="sl bG next">G</span><span class="sl bC">C</span><span class="sl bU">U</span><span class="sl bG">G</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="off">A wrong letter: Drop it, or fold anyway</span></button>
+        <button class="trk float" type="button"><span class="hd"><span>Cleaver</span></span><span class="row"><span class="slots"><span class="sl done bA">A</span><span class="sl done bG">G</span><span class="sl bC gap done">C</span><span class="sl bU done miss">A</span><span class="sl bG next">G</span><span class="sl bC">C</span><span class="sl bU">U</span><span class="sl bG">G</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="off">A wrong letter: Drop it, or fold anyway</span></button>
         <div class="acts" role="toolbar" aria-label="Actions">
           <button class="btn float go pulse" type="button">Fold<kbd>Space</kbd></button>
           <button class="btn float" type="button">Drop<kbd>X</kbd></button>
@@ -109,10 +109,10 @@
 
     <!-- ===== recipes open ===== -->
     <section>
-      <h2>Recipes open <small>.panel · .rec · .slots · .seg · .board</small></h2>
+      <h2>Segments open <small>.panel · .rec · .slots · .seg · .board</small></h2>
       <div class="scene pond soup" style="height:560px">
-        <aside class="panel float" aria-label="Recipes, your strand and scores" style="bottom:var(--gap-edge)">
-          <div class="ph"><h2>Recipes</h2><button class="x" type="button" aria-label="Close">&times;</button></div>
+        <aside class="panel float" aria-label="Segments, your strand and scores" style="bottom:var(--gap-edge)">
+          <div class="ph"><h2>Segments</h2><button class="x" type="button" aria-label="Close">&times;</button></div>
           <ul class="recipes">
             <li><button type="button" class="rec" aria-pressed="false"><span class="hd"><span class="nm">Mover <span class="key">10</span></span><span class="slots"><span class="sl any next">1</span><span class="sl any">2</span><span class="sl bU gap">U</span><span class="sl bU">U</span><span class="sl bA">A</span><span class="sl bA">A</span><span class="sl bU">U</span><span class="sl bU">U</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="does">Swim faster and turn tighter. Its two blades spin like a turbine.</span></button></li>
             <li><button type="button" class="rec" aria-pressed="true"><span class="hd"><span class="nm">Cleaver <span class="key">10</span></span><span class="slots"><span class="sl done bA">A</span><span class="sl done bG">G</span><span class="sl bC gap done">C</span><span class="sl bU done miss">A</span><span class="sl bG next">G</span><span class="sl bC">C</span><span class="sl bU">U</span><span class="sl bG">G</span><span class="sl any gap">2′</span><span class="sl any">1′</span></span></span><span class="does">Its two spikes damage what they touch on rival strands, then cut damaged structures off. Everything behind the cut floats free.</span></button></li>
@@ -140,7 +140,7 @@
           <form class="room" onsubmit="return false"><label for="labRoom">Play together:</label><span class="host">rna.game/</span><input id="labRoom" placeholder="period3" maxlength="32" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Join room</button></form>
           <details open><summary>How to play, in 20 seconds</summary><ol class="steps">
             <li>Point, drag or use the arrow keys to swim. Your head collects the letters it touches.</li>
-            <li>Open Recipes and pick one. Collect its letters in order, then Fold.</li>
+            <li>Open Segments and pick one. Collect its letters in order, then Fold.</li>
             <li>Wrong letter? Drop it before you fold.</li></ol></details>
           <p class="fine">The RNA world is a leading hypothesis, not settled fact.</p>
         </div></div>
@@ -178,7 +178,7 @@
       <h2>Rooms, Learn and watching <small>.lobbybar · .coach · .watch · .newver</small></h2>
       <div class="scene pond soup" style="height:300px">
         <div class="lobbybar" style="top:var(--gap-edge)"><button class="btn go" type="button">Start game</button></div>
-        <div class="coach float" role="status" style="top:62px"><span class="n">2/5</span><div><b>Pick a recipe</b><p>Open Recipes and pick Cleaver. Letters start drifting in.</p><p class="note">Recipes list every segment you can fold.</p><p class="tip">That letter breaks your Cleaver: Drop it with X.</p></div><button class="alt" type="button">Skip</button></div>
+        <div class="coach float" role="status" style="top:62px"><span class="n">2/5</span><div><b>Pick a recipe</b><p>Open Segments and pick Cleaver. Letters start drifting in.</p><p class="note">Recipes list every segment you can fold.</p><p class="tip">That letter breaks your Cleaver: Drop it with X.</p></div><button class="alt" type="button">Skip</button></div>
         <button class="newver" type="button" style="top:auto;bottom:70px">New version ready. Refresh</button>
         <div class="watch float" role="group" aria-label="Spectating"><button class="btn sm" type="button" aria-label="Previous strand">&#9664;</button><span class="who"><b>Scout · 11 · 1st</b><small>needs G for a Joiner · roams the map, collects hard</small></span><button class="btn sm" type="button" aria-label="Next strand">&#9654;</button><button class="btn sm" type="button" aria-pressed="false" aria-label="Whole map"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button><button class="btn" type="button" aria-pressed="true">Tour</button><button class="btn sm" type="button" aria-label="Stop watching">&times;</button></div>
       </div>

@@ -39,8 +39,6 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .trk{position:absolute;right:var(--gap-edge);top:var(--gap-edge);display:grid;justify-items:center;gap:7px;padding:8px 11px;border-radius:var(--r-md);cursor:pointer;text-align:center;max-width:calc(100% - 2 * var(--gap-edge))}
 .trk .hd{display:flex;justify-content:center;align-items:baseline;gap:10px;font-size:var(--fs-md);font-weight:700}
 /* the next letter to collect, as a coloured badge */
-.trk .nx{--c:var(--muted);display:inline-flex;align-items:center;gap:4px;font:700 var(--fs-xs)/1 var(--font-body);color:var(--muted)}
-.trk .nx b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--pond);font:800 var(--fs-sm)/1 var(--font-mono)}
 .trk .hd .meta{font-weight:400}
 .trk.ready{border-color:var(--stain);box-shadow:0 0 0 var(--line-w) var(--stain),var(--shadow-float)}
 .trk.ready .go{color:var(--stain)}
@@ -270,5 +268,5 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 
 /* ---------- letter colours: last, so they win over each piece's default --c ---------- */
 .bA{--c:var(--base-a)} .bU{--c:var(--base-u)} .bG{--c:var(--base-g)} .bC{--c:var(--base-c)}
-.sl.bA,.chip.bA,.nx.bA{--c:var(--base-a)} .sl.bU,.chip.bU,.nx.bU{--c:var(--base-u)} .sl.bG,.chip.bG,.nx.bG{--c:var(--base-g)} .sl.bC,.chip.bC,.nx.bC{--c:var(--base-c)}
+.sl.bA,.chip.bA{--c:var(--base-a)} .sl.bU,.chip.bU{--c:var(--base-u)} .sl.bG,.chip.bG{--c:var(--base-g)} .sl.bC,.chip.bC{--c:var(--base-c)}
 .sl.any{--c:var(--ink)}

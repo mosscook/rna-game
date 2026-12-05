@@ -24,7 +24,7 @@ The first screen offers **Play**, **Spectate** and **Learn**. On the home page P
 **Learn** is a guided first round in the practice pool, about two minutes, with no bots. Each step finishes when you do it:
 
 1. **Swim**: point, drag or use the arrow keys (the pool has no letters yet, so nothing gets in the way).
-2. **Pick a recipe**: open Recipes and pick Cleaver. Letters start drifting in.
+2. **Pick a recipe**: open Segments and pick Cleaver. Letters start drifting in.
 3. **Collect**: swim through the Cleaver's letters in order. The next letter needed is always kept within reach, and a letter that breaks your progress gets a tip to Drop it.
 4. **Fold**: the Cleaver forms. If the recipe comes apart first, the lesson goes back to Collect.
 5. **Cut**: a strand labelled Practice appears; hit it twice with the spikes. Its letters land beside you.

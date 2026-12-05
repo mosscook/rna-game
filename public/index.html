@@ -64,10 +64,10 @@
   <div class="hud float" aria-live="off"><b id="time">5:00</b><span class="sc" hidden><b id="score">0</b><small>complexity</small></span><span id="rank"></span><span id="zone"></span></div>
 
   <button class="trk float" id="trk" type="button" aria-controls="panel" aria-expanded="false" hidden></button>
-  <button class="fab float" id="bRec" type="button" aria-controls="panel" aria-expanded="false">Recipes<kbd>R</kbd></button>
+  <button class="fab float" id="bRec" type="button" aria-controls="panel" aria-expanded="false">Segments<kbd>R</kbd></button>
 
-  <aside class="panel float" id="panel" aria-label="Recipes, your strand and scores" hidden>
-    <div class="ph"><h2>Recipes</h2><button class="x" id="bClose" type="button" aria-label="Close">&times;</button></div>
+  <aside class="panel float" id="panel" aria-label="Segments, your strand and scores" hidden>
+    <div class="ph"><h2>Segments</h2><button class="x" id="bClose" type="button" aria-label="Close">&times;</button></div>
     <ul class="recipes" id="recipes"></ul>
     <div class="ph"><h2>Your strand</h2><span class="meta" id="mineN"></span></div>
     <div class="mine" id="mine"></div>
@@ -548,7 +548,7 @@ const touchy = () => touchMode || matchMedia('(pointer: coarse)').matches;
 const LESSON = [
   {title:'Swim', text:() => touchy() ? 'Put a finger down anywhere and drag the way you want to go. Drag further to swim faster.' : 'Point where you want to go. The arrow keys or WASD work too.',
     note:`Your strand already has one segment, a ${SEG.nameOf('Mover')}, so it can swim.`, done:L => L.moved > 600},
-  {title:'Pick a recipe', text:() => `Every segment is folded from a recipe of letters. Open Recipes${touchy() ? '' : ' (R)'} and pick ${SEG.nameOf('Cleaver')}.`,
+  {title:'Pick a recipe', text:() => `Every segment is folded from a recipe of letters. Open Segments${touchy() ? '' : ' (R)'} and pick ${SEG.nameOf('Cleaver')}.`,
     note:'Letters are drifting in: A, U, G and C, the four bases of RNA.', enter:() => { if (!net) sim.nucTarget = 45; }, done:() => pinned === 'Cleaver'},
   {title:'Collect', text:() => `Swim through the letters on the ${SEG.nameOf('Cleaver')} card, in order. Your head picks them up. The next one you need is circled in the water.`,
     note:'The first two can be any letters. The last two pair with them, A with U and G with C, closing the fold.', done:() => cleaverReady() || has(me, 'Cleaver')},
@@ -579,7 +579,7 @@ function nextStep(){
   if (L.net && L.i >= lessonSteps().length){
     /* in a room: a closing note on the coach card, then back to playing */
     $('coachN').textContent = ''; $('coachT').textContent = "You're ready";
-    $('coachX').textContent = `Each new kind of segment scores 3, a repeat 1. ${SEG.nameOf('Cleaver')} spikes damage rivals, then cut what is damaged; others can cut you too. Recipes says what the rest do.`;
+    $('coachX').textContent = `Each new kind of segment scores 3, a repeat 1. ${SEG.nameOf('Cleaver')} spikes damage rivals, then cut what is damaged; others can cut you too. Segments says what the rest do.`;
     $('coachNote').textContent = net.lobby ? 'Practise here until the host starts the game.' : ''; $('coachTip').hidden = true;
     try { localStorage.setItem('soup.learned', '1'); } catch(e){} learned = true;
     setTimeout(() => { if (lesson && lesson.net){ lesson = null; $('coach').hidden = true; for (const el of document.querySelectorAll('.hint')) el.classList.remove('hint'); } }, 9000); return;
@@ -651,7 +651,7 @@ function finishLesson(){
   $('sheet').innerHTML = `<h2>You're ready</h2>
     <ol class="steps">
       <li>Your score is your strand's complexity: each new kind of segment scores 3, a repeat 1. The most complex strand after ten minutes wins.</li>
-      <li>Seven kinds to build. Recipes says what each one does: Protect shields the segments beside it, Attach takes in drifting fragments, Repair mends damage.</li>
+      <li>Seven kinds to build. Segments says what each one does: Protect shields the segments beside it, Attach takes in drifting fragments, Repair mends damage.</li>
       <li>Others can cut you too. Bots each have a personality; press T to see what they are thinking.</li>
       <li>The lagoon, the chimneys, the ice and the volcanic island each have their own letters and dangers. Explore.</li>
     </ol>
@@ -1229,33 +1229,32 @@ function wantedLetters(){
   }
   return out;
 }
-/* one recipe letter, drawn like a free letter on the map (nucGlyph): a stem, then a big dot for A and G, a small one for
-   U and C, in the same proportions, the stem pointing down and every stem ending on the same line. Collected: solid,
-   the letter in the water's colour. Still to come: an outline with the letter in its colour (white, dashed, at the
-   stem's ends until they are collected). The next one wears the ring a letter you need wears on the map */
+/* one recipe letter, drawn with the map's letter (nucGlyph): a stem, then a solid dot, big for A and G, small for U and
+   C, the stem pointing down and every stem ending on the same line. Only the next letter you need is drawn full size,
+   with its letter and the ring a letter you need wears on the map; the rest are small letterless dots on the same stem
+   (collected: solid; still to come: at half opacity). A stem end whose partner is not known yet is white */
 function nucSlot(b, st, label){
-  const pur = PUR[b] !== false && b, r = !b ? 8 : pur ? 9.5 : 6.6, L = !b ? 14 : pur ? 16 : 12, cy = 34 - L, done = st.done;
-  const dash = st.end && !done ? ' stroke-dasharray="3 2.4"' : '';
-  let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor" stroke-width="1.8"${done ? '' : ' opacity=".7"'}/>`;
-  g += done ? `<circle cx="14" cy="${cy}" r="${r}" fill="currentColor"/>` : `<circle cx="14" cy="${cy}" r="${r - 0.8}" fill="var(--pond)" fill-opacity=".55" stroke="currentColor" stroke-width="1.6"${dash}/>`;
-  if (label) g += `<text x="14" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${b ? (pur ? 11.5 : 9) : 8}" fill="${done ? 'var(--pond)' : 'currentColor'}">${label}</text>`;
-  if (st.next) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  const pur = PUR[b] !== false && b, cur = !!st.next, L = !b ? 14 : pur ? 16 : 12, cy = 34 - L;
+  const big = !b ? 8 : pur ? 9.5 : 6.6, r = cur ? big : big * 0.6;
+  let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor"/><circle cx="14" cy="${cy}" r="${r}" fill="currentColor"/>`;
+  if (cur && label) g += `<text x="14" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${b ? (pur ? 11.5 : 9) : 8}" fill="var(--pond)">${label}</text>`;
+  if (cur) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
   if (st.miss) g += `<circle cx="14" cy="${cy}" r="${r + 3}" fill="none" stroke="var(--warn)" stroke-width="2"/>`;
-  return `<svg viewBox="0 0 28 35" aria-hidden="true">${g}</svg>`;
+  return `<svg viewBox="0 0 28 35" aria-hidden="true"${!st.done && !cur ? ' opacity=".5"' : ''}>${g}</svg>`;
 }
 function slotsHtml(fn, pr){
   const L = recipeLen(fn), core = RECIPES[fn].length; let h = '';
   for (let i = 0; i < L; i++){
-    const gap = i === 2 || i === 2 + core ? ' gap' : '', end = i < 2 || i >= L - 2;
+    const gap = i === 2 || i === 2 + core ? ' gap' : '';
     if (i < pr.k){
       const miss = i === pr.miss;
       h += `<span class="sl done b${pr.t[i]}${gap}${miss ? ' miss' : ''}" role="img" aria-label="${pr.t[i]}"${miss ? ` title="Should be ${RS.recipeNeed(pr.t, fn, i)}"` : ''}>${nucSlot(pr.t[i], {done:true, miss}, pr.t[i])}</span>`; continue;
     }
     const need = RS.recipeNeed(pr.t, fn, i), next = i === pr.k, nx = next ? ' next' : '';
-    /* the stem's ends: white until collected */
-    const cls = end ? ' any' : need ? ` b${need}` : ' any';
+    /* a stem end is white until the letter it pairs with is picked, then takes its partner's colour */
+    const cls = need ? ` b${need}` : ' any';
     const lab = need || (i === 0 ? '1' : i === 1 ? '2' : i === L - 2 ? '2′' : '1′');
-    h += `<span class="sl${cls}${nx}${gap}" role="img" aria-label="${need ? need : 'any letter'}${next ? ', next' : ''}">${nucSlot(need || '', {end, next}, lab)}</span>`;
+    h += `<span class="sl${cls}${nx}${gap}" role="img" aria-label="${need ? need : 'any letter'}${next ? ', next' : ''}">${nucSlot(need || '', {next}, lab)}</span>`;
   }
   return h;
 }
@@ -1292,7 +1291,7 @@ function openPanel(on, fromKey){
   const was = panelOpen;
   panelOpen = on == null ? !panelOpen : on;
   $('panel').hidden = !panelOpen;
-  /* from the keyboard: focus goes into the list (the picked recipe, or the first), and back to Recipes when it closes */
+  /* from the keyboard: focus goes into the list (the picked recipe, or the first), and back to Segments when it closes */
   if (fromKey && panelOpen && !was) setTimeout(() => { const b = document.querySelector(`.rec[data-f="${pinned}"]`) || document.querySelector('.rec'); if (b) b.focus(); }, 0);
   if (fromKey && !panelOpen && was) setTimeout(() => { renderUI(); const b = !$('trk').hidden ? $('trk') : $('bRec'); if (!b.hidden) b.focus(); }, 0);
   for (const id of ['bRec', 'trk']) $(id).setAttribute('aria-expanded', panelOpen);
@@ -1309,13 +1308,11 @@ function renderUI(){
   if (show){
     const extra = tail.length - tr.p.k, shown = Math.min(extra, 3);
     const strays = extra > 0 ? (extra > shown ? `<span class="meta">+${extra - shown}</span>` : '') + tail.slice(extra - shown, extra).split('').map(b => `<span class="chip b${b}">${b}</span>`).join('') : '';
-    const nxt = ready.length ? null : RS.recipeNeed(tr.p.t, tr.fn, tr.p.k);
     const off = missNote(tr.fn, tr.p);
-    const badge = (ready.length ? '<span class="go">Fold</span>' : nxt ? `<span class="nx b${nxt}">next <b>${nxt}</b></span>` : '<span class="nx">next <b>?</b></span>')
-      + (off ? `<span class="off">1 off · ${off}</span>` : '');
-    card.innerHTML = `<span class="hd"><span>${SEG.nameOf(tr.fn)}</span>${badge}${ready.length ? '' : `<span class="meta">${tr.p.k}/${recipeLen(tr.fn)}</span>`}</span>`
+    const badge = (ready.length ? '<span class="go">Fold</span>' : '') + (off ? `<span class="off">1 off · ${off}</span>` : '');
+    card.innerHTML = `<span class="hd"><span>${SEG.nameOf(tr.fn)}</span>${badge}</span>`
       + `<span class="row">${strays}<span class="slots">${slotsHtml(tr.fn, tr.p)}</span></span>`;
-    card.setAttribute('aria-label', `${SEG.nameOf(tr.fn)}, ${tr.p.k} of ${recipeLen(tr.fn)} letters${ready.length ? ', ready to fold' : ''}. Open recipes.`);
+    card.setAttribute('aria-label', `${SEG.nameOf(tr.fn)}, ${tr.p.k} of ${recipeLen(tr.fn)} letters${ready.length ? ', ready to fold' : ''}. Open segments.`);
   }
   $('bFold').classList.toggle('go', ready.length > 0); $('bFold').classList.toggle('pulse', ready.length > 0);
   if (panelOpen){
