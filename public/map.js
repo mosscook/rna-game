@@ -52,7 +52,7 @@ const typeAt = (x, y) => typeAtCell(Math.floor(x / CELL), Math.floor(y / CELL));
 /* ---------- generation ---------- */
 /* the lobby: before a room's game starts, players wait in a small walled pool with clumps of letters that keep refilling.
    No hazards, no tide effects, nothing that moves but letters and strands. */
-let lobby = false, lobbyClumps = [];
+let lobby = false, lobbyClumps = [], lobbyEnv = false;   /* lobbyEnv: a room's host turned environmental effects on (meteorites, UV) */
 function generate(s, opt){
   seed = s >>> 0 || 1; world = null; surf = null;
   flowCache = null;
@@ -370,7 +370,7 @@ function findPath(x0, y0, x1, y1, maxNodes){
 /* ---------- the living map: tide, geysers, rafts, shifting ice, meteorites, UV flashes ---------- */
 function update(dt, ev, heads){
   clock += dt;
-  if (lobby){ tide = 0.5 + 0.5 * Math.cos(clock * TAU / 80); return; }   /* the lobby has no hazards */
+  if (lobby && !lobbyEnv){ tide = 0.5 + 0.5 * Math.cos(clock * TAU / 80); return; }   /* the lobby has no hazards, unless its host turns them on */
   /* tides: an 80-second cycle, high to low and back */
   tide = 0.5 + 0.5 * Math.cos(clock * TAU / 80);
   placeRafts(dt);
@@ -1048,6 +1048,7 @@ function randomOf(types){
 }
 
 return {get W(){ return W; }, get H(){ return H; }, get world(){ return world; }, get surface(){ return surf; }, get worldHash(){ return world ? worldHash : 0; }, get worldLook(){ return JSON.parse(JSON.stringify(look)); }, setWorldLook, LOOK_BASE, CELL, K, CELLS, generate, update, typeAt, cellAt, solidAt, speedAt, flowAt, zoneAt, shelterAt, saltAt, smokerAt, lowTide, poolAt,
+  setLobbyEnv:on => { lobbyEnv = !!on; if (!lobbyEnv){ meteors = []; uvFlashes = []; } },
   spawnSpot, miniView, findPath, lineClear, nearestOf, randomOf, netState, applyNet, coast, typeCount:t => byType[t].length, drawBase, drawOver, drawWarnings, setLineW, drawMinimap, drawOverview, boost, ready,
   setLabelDrawer:f => { label = f; },
   get lavas(){ return lavas; }, lavaAt, lavaNear, lowsOf, warm, setLow,
