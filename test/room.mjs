@@ -11,7 +11,7 @@ let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
 
 function player(name, tok, extra){
-  const p = {name, tok, msgs:[], count:{}, bytes:0, id:null, seeds:[], ws:null};
+  const p = {letters:new Set(), name, tok, msgs:[], count:{}, bytes:0, id:null, seeds:[], ws:null};
   p.open = () => new Promise((res, rej) => {
     const ws = new WebSocket(`${BASE}/ws/${room}`); p.ws = ws;
     ws.on('open', () => { ws.send(JSON.stringify(Object.assign({t:'j', name, tok}, extra))); res(p); });
@@ -20,6 +20,8 @@ function player(name, tok, extra){
       const m = JSON.parse(s); p.count[m.t] = (p.count[m.t] || 0) + 1; p.last = p.last || {}; p.last[m.t] = m;
       if (m.t === 'w'){ p.id = m.id; p.seeds.push(m.seed); p.lobby = !!m.lb; }
       if (m.t === 'h') p.host = m;
+      if (m.t === 's' && m.N){ for (const q of m.N[0]) p.letters.add(q[0]); for (const id of m.N[2]) p.letters.delete(id); }
+      if (m.t === 'w') p.letters.clear();
       if (m.t === 'e') p.ended = m;
       if (m.t === 'full') p.full = true;
     });
@@ -33,19 +35,22 @@ const a = player('AUG', 'tokaaaaaaaa'), b = player('GCA', 'tokbbbbbbbb');
 await a.open(); await sleep(300); await b.open();
 await sleep(1000);
 check(a.id != null && b.id != null && a.id !== b.id, `both joined with their own strands (${a.id}, ${b.id})`);
-/* the lobby: practice, with a few harmless bots filling in to five strands, until the host starts */
+/* the lobby: practice until the host starts. Its host picks what is in it; everything starts off */
 check(a.lobby && b.lobby, 'a new room opens in the lobby');
-check(a.last.r.P.length === 5 && a.last.r.P.filter(e => !e[3]).length === 2, `the lobby has the 2 players and practice bots up to 5 (${a.last.r.P.length} strands)`);
+check(a.last.r.P.length === 2, `the lobby starts with just the 2 players, no bots (${a.last.r.P.length} strands)`);
 check(a.host && a.host.you === 1 && b.host && b.host.you === 0 && b.host.name === 'AUG', 'the first player hosts; the second sees who');
-/* the host can turn the lobby's practice bots off and on; nobody else can */
-check(a.host.bots === 1, 'lobby bots start on');
-b.ws.send(JSON.stringify({t:'lbots', on:false})); await sleep(400);
-check(a.last.r.P.length === 5 && a.host.bots === 1, 'only the host can turn lobby bots off');
-a.ws.send(JSON.stringify({t:'lbots', on:false})); await sleep(400);
-check(a.last.r.P.length === 2 && a.host.bots === 0 && b.host.bots === 0, `the host turns lobby bots off: just the players (${a.last.r.P.length} strands)`);
-a.ws.send(JSON.stringify({t:'lbots', on:true})); await sleep(400);
-check(a.last.r.P.length === 5 && a.host.bots === 1, `and back on (${a.last.r.P.length} strands)`);
-a.ws.send(JSON.stringify({t:'lbots', on:false})); await sleep(400);
+check(a.host.lo && a.host.lo.join() === '0,0,0,0', 'lobby settings start off: bots, environment, letters, fragments');
+check(a.letters.size === 0 && !(a.last.s.F || []).length, `the lobby starts with no letters or fragments (${a.letters.size}, ${(a.last.s.F || []).length})`);
+/* only the host can change them, and each takes effect right away */
+b.ws.send(JSON.stringify({t:'lopt', k:'bots', on:true})); await sleep(400);
+check(a.last.r.P.length === 2 && a.host.lo[0] === 0, 'only the host can change lobby settings');
+for (const k of ['bots', 'env', 'nucs', 'frags']) a.ws.send(JSON.stringify({t:'lopt', k, on:true}));
+await sleep(1500);
+check(a.last.r.P.length === 5 && b.host.lo.join() === '1,1,1,1', `the host turns them on: bots fill to 5 (${a.last.r.P.length} strands)`);
+check(a.letters.size > 0 && (a.last.s.F || []).length > 0, `letters and fragments arrive (${a.letters.size}, ${(a.last.s.F || []).length})`);
+for (const k of ['bots', 'env', 'nucs', 'frags']) a.ws.send(JSON.stringify({t:'lopt', k, on:false}));
+await sleep(800);
+check(a.last.r.P.length === 2 && a.letters.size === 0 && !(a.last.s.F || []).length, `and off again: the pool empties (${a.last.r.P.length}, ${a.letters.size}, ${(a.last.s.F || []).length})`);
 b.ws.send(JSON.stringify({t:'start'})); await sleep(500);
 check(a.lobby && b.seeds.length === 1, 'only the host can start');
 a.ws.send(JSON.stringify({t:'start'})); await sleep(2500);   /* the server builds the new world first: give a busy machine time */
@@ -129,7 +134,7 @@ const seeds0 = a.seeds.length;
 await sleep(6000);
 check(a.seeds.length > seeds0 && a.seeds[a.seeds.length - 1] !== a.seeds[seeds0 - 1], 'after the results, a new map loads');
 check(a.last.s.st === 'p' && a.lobby, 'and the room is back in the lobby');
-check(a.last.r.P.every(e => !e[3]) && a.host.bots === 0, 'the next lobby keeps the host\'s choice: no practice bots');
+check(a.last.r.P.every(e => !e[3]) && a.host.lo.join() === '0,0,0,0', 'the next lobby keeps the host\'s choices: all off');
 /* the host drops: host is held for their tab (a refresh, a Wi-Fi blip) rather than handed to whoever is next */
 const key = a.host && a.host.k;
 check(!!key && b2.host && !b2.host.k, 'the first host gets a claim key; others do not');

@@ -67,6 +67,11 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .menu{position:absolute;left:var(--gap-edge);top:calc(var(--gap-edge) + var(--ctl) + 6px);width:min(300px,calc(100% - 2 * var(--gap-edge)));max-height:calc(100% - 2 * var(--gap-edge) - var(--ctl) - 6px);overflow-y:auto;border-radius:var(--r-lg);padding:10px;display:flex;flex-direction:column;gap:8px;z-index:var(--z-bars)}
 .menu .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--fs-md);color:var(--ink)}
 .menu .mrow>span{color:var(--muted)}
+/* the host's Lobby settings: a titled group, set off by a line */
+.menu .mgrp{display:grid;gap:8px;border-top:var(--line-w) solid var(--line);padding-top:8px}
+.menu .mgrp[hidden]{display:none}
+.menu .mgrp h3{margin:0;font-size:var(--fs-md);color:var(--ink)}
+.menu .mgrp h3 small{color:var(--muted);font-weight:400}
 .menu .seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-pill);background:var(--field)}
 .menu .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:var(--fs-sm);font-weight:700;padding:4px 9px;border-radius:var(--r-pill);cursor:pointer}
 .menu .seg button[aria-pressed="true"]{background:var(--stain-soft);color:var(--ink)}

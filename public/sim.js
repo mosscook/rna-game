@@ -38,7 +38,7 @@ function create(opts){
   const LIFE = [80, 150], CROWD_CELL = 100, CROWD_FREE = 12, CROWD_RATE = 0.2, COLD_RATE = 0.4, NUC_FADE = 2.5;
   /* lobby: a practice pool before a room's game (map.js); a few practice bots and fragments, but no hazards, harm or clock.
      The Learn lesson uses the same pool with Cleavers working (opt.cuts) and starts it empty of letters (opt.nucs) */
-  let lobby = false, cutsOn = true, nucTarget = NUC_TARGET;
+  let lobby = false, cutsOn = true, nucTarget = NUC_TARGET, fragsOn = true;
   /* fragments drift until a Joiner takes them or a black smoker breaks them up; at most FRAG_MAX + 2 at once */
   const EAT_R = 19, HIT_R = 13, FRAG_MAX = 7, FRAG_EVERY = 25, FRAG_LIFE = Infinity;
   /* people steer with a finger or a mouse, and in a room their head is a few frames behind: their mouth reaches a little
@@ -190,6 +190,7 @@ function create(opts){
   function reset(newSeed, opt){
     lobby = !!(opt && opt.lobby); cutsOn = !lobby || !!(opt && opt.cuts);
     nucTarget = opt && opt.nucs != null ? opt.nucs : lobby ? LOBBY_NUCS : NUC_TARGET;
+    fragsOn = !lobby || !(opt && opt.frags === false);   /* a room's host can keep fragments out of the lobby */
     const keep = humans();
     for (const p of players) if (p.isBot) p.s.remove();
     for (const f of frags.slice()) removeFrag(f);
@@ -204,7 +205,8 @@ function create(opts){
     keep.forEach((p, i) => { const h = homeFor(i); birth(p, h.x + rnd(-160, 160), h.y + rnd(-160, 160)); p.seenZone = {}; players.push(p); });
     fillBots();
     for (let i = 0; i < nucTarget; i++) spawnNuc();
-    for (let i = 0; i < (lobby ? 2 : 4); i++) spawnFrag();   /* the lobby has a couple to practise joining */
+    if (fragsOn) for (let i = 0; i < (lobby ? 2 : 4); i++) spawnFrag();   /* the lobby has a couple to practise joining */
+    MAP.setLobbyEnv(lobby && !!(opt && opt.env));
     timeLeft = ROUND; state = 'ready'; fragT = FRAG_EVERY; heatT = 0; spawnT = 0;
   }
   function start(){ if (state === 'ready') state = 'play'; }
@@ -516,7 +518,7 @@ function create(opts){
     }
     /* fragments keep drifting in */
     fragT -= dt;
-    if (fragT <= 0){ fragT = FRAG_EVERY; if (frags.length < (lobby ? 3 : 4)) spawnFrag(); }
+    if (fragT <= 0){ fragT = FRAG_EVERY; if (fragsOn && frags.length < (lobby ? 3 : 4)) spawnFrag(); }
   }
   /* a strand takes a fragment onto its tail end. Loose letters at the front of the fragment fall away so it joins at its
      first structure. The fragment goes in right behind the taker's last folded segment, and the taker's own loose letters
@@ -630,6 +632,13 @@ function create(opts){
     reset, start, step, addHuman, leave, fold, drop, spawnFrag, spawnNuc, NUC_FADE, strike, uvFlash, impact, geyserBurst, complexity, standings,
     working, has, countFn, shieldFor, recipeLen,
     setMinStrands(n){ minStrands = n; fillBots(); },
+    /* a room's lobby settings, changed while it runs: free letters, fragments and environmental effects on or off */
+    setLobby(o){
+      if (!lobby) return;
+      if ('nucs' in o){ nucTarget = o.nucs ? LOBBY_NUCS : 0; if (!o.nucs) nucs.length = 0; }
+      if ('frags' in o){ fragsOn = !!o.frags; if (!fragsOn) for (const f of frags.slice()) removeFrag(f); else if (!frags.length) for (let i = 0; i < 2; i++) spawnFrag(); }
+      if ('env' in o) MAP.setLobbyEnv(o.env);
+    },
     get players(){ return players; }, get nucs(){ return nucs; }, get frags(){ return frags; }, get news(){ return news; },
     get lobby(){ return lobby; }, get nucTarget(){ return nucTarget; }, set nucTarget(v){ nucTarget = v; }, get timeLeft(){ return timeLeft; }, set timeLeft(v){ timeLeft = v; }, get state(){ return state; }, get seed(){ return seed; }, get mapEv(){ return mapEv; }};
 }
