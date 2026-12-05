@@ -8,22 +8,22 @@
   },
   "rounds": {
     "11": {
-      "snaps": "977317d020320b51",
-      "end": "Scout:17 Fang:16 Stillwater:15 AUG:13 Shelly:12 Gull:8 Rancor:6 Gulper:6 Razor:3 Jackal:3",
-      "said": "31ec23a4071a5bfb",
-      "messages": 21
+      "snaps": "170e4bf9491adb9a",
+      "end": "Gulper:13 AUG:13 Scout:11 Fang:11 Gull:10 Shelly:9 Rancor:9 Razor:6 Stillwater:3 Jackal:0",
+      "said": "1013d65874c61c52",
+      "messages": 25
     },
     "777": {
-      "snaps": "c2536db5e8d69f52",
-      "end": "Scrap:16 Sponge:15 Comet:14 Spite:14 AUG:13 Sentinel:9 Rancor:9 Gull:8 Feud:7 Hermit:3",
-      "said": "0cea7ff9e6b6a97b",
-      "messages": 18
+      "snaps": "40d04587cb0359a1",
+      "end": "Sentinel:18 AUG:13 Spite:11 Gull:11 Feud:9 Rancor:9 Comet:7 Sponge:6 Scrap:6 Hermit:3",
+      "said": "c350d96036c836a9",
+      "messages": 21
     },
     "12345": {
-      "snaps": "7fe8c2fad4517a2b",
-      "end": "Sponge:19 Burrow:14 Razor:13 Shelly:13 Stillwater:12 Scout:12 Hoarder:10 Grudge:10 Sentinel:9 AUG:3",
-      "said": "e3c7db965e81f1a0",
-      "messages": 17
+      "snaps": "ed21dbc2d4368580",
+      "end": "Hoarder:18 Shelly:14 Sponge:13 Stillwater:12 Burrow:10 Grudge:9 Scout:9 Sentinel:9 Razor:6 AUG:3",
+      "said": "2eedc046543c5620",
+      "messages": 19
     }
   }
 }
