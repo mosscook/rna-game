@@ -685,7 +685,8 @@ function watchRoom(){
   net.connect(`${proto}//${location.host}/ws/${ROOM}`, null, {watch:true});
 }
 function begin(){ if (net) return joinRoom(); if (sim.state !== 'ready') return; sim.start(); $('overlay').hidden = true; }
-/* joining a room: pick a three-letter codon name (no accounts; it is remembered on this device only) */
+/* joining a room: pick a three-letter codon name (no accounts; it is remembered on this device only). Each letter is
+   drawn like the Segments menu's next letter (nucSlot), half as big again; tapping it steps to the next letter */
 let codon = 'AUG';
 try { const c = localStorage.getItem('soup.codon'); if (/^[AUGC]{3}$/.test(c || '')) codon = c; } catch(e){}
 /* names already in this room: the join screen starts on a free codon and the dice only rolls free ones */
@@ -705,7 +706,7 @@ function showJoin(){
   $('overlay').hidden = false;
   $('sheet').innerHTML = `<h2>Room ${ROOM}</h2>
     <p>Pick your name: a three-letter codon.</p>
-    <div class="codon" role="group" aria-label="Codon name">${[0, 1, 2].map(i => `<button type="button" class="cd b${codon[i]}" data-i="${i}" aria-label="Letter ${i + 1}: ${codon[i]}">${codon[i]}</button>`).join('')}
+    <div class="codon" role="group" aria-label="Codon name">${[0, 1, 2].map(i => `<button type="button" class="cd b${codon[i]}" data-i="${i}" aria-label="Letter ${i + 1}: ${codon[i]}"><span class="sl">${nucSlot(codon[i], {next:true, bare:true}, codon[i])}</span></button>`).join('')}
       <button type="button" class="cd dice" id="dice" aria-label="Random codon">&#8635;</button></div>
     <p class="fine" id="nameNote">${taken.has(codon) ? `Someone in this room is already ${codon}. Pick another so people can tell you apart.` : taken.size ? `${taken.size} ${taken.size === 1 ? 'name is' : 'names are'} taken here; ${codon} is free.` : ''}</p>
     <button class="btn go" type="button" id="begin">Join</button>
@@ -1242,7 +1243,7 @@ function nucSlot(b, st, label){
   const big = (!b ? 8 : pur ? 9.5 : 6.6) * k, r = cur ? big : big * 0.6;
   let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor"/><circle cx="14" cy="${cy}" r="${r}" fill="currentColor"${st.junk ? ' fill-opacity=".5"' : ''}/>`;
   if (cur && label) g += `<text x="14" y="${cy + 0.5 * k}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${(b ? (pur ? 11.5 : 9) : 8) * k}" fill="var(--pond)">${label}</text>`;
-  if (cur) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 6}" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
+  if (cur && !st.bare) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 6}" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
   if (st.miss) g += `<circle cx="14" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--warn)" stroke-width="2"/>`;
   const fade = !st.done && !cur && !st.junk ? ' opacity=".5"' : '';
   /* the box, in the same units for every letter: wide enough for the dot and any ring, and the stem ends on its bottom line */
