@@ -126,10 +126,12 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .mode.go small{color:color-mix(in srgb,var(--on-stain) 82%,transparent)}
 .mode .tag{margin-left:8px;vertical-align:2px}
 /* joining a room: a codon name, and the room box */
-.codon{display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 0}
-.cd{--c:var(--muted);width:54px;height:62px;border-radius:var(--r-md);border:var(--line-w) solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);font:800 28px/1 var(--font-mono);cursor:pointer}
+.codon{display:flex;gap:8px;justify-content:center;align-items:flex-end;padding:6px 0}
+/* a codon letter: the menu's nucleotide (nucSlot) at 1.5 times the menu's size, with no box around it */
+.cd{--c:var(--muted);display:grid;place-items:end center;padding:4px 2px 0;border:0;border-radius:var(--r-md);background:none;color:var(--c);font:800 28px/1 var(--font-mono);cursor:pointer}
+.cd .sl{--slu:calc(25.5px / 28);color:inherit}
 .cd:hover{filter:brightness(1.15)}
-.cd.dice{width:44px;height:44px;font-size:var(--fs-3xl);border-style:dashed;margin-left:6px}
+.cd.dice{width:44px;height:44px;place-items:center;padding:0;font-size:var(--fs-3xl);border:var(--line-w) dashed var(--c);margin-left:6px;align-self:center}
 .room{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
 .room label{font-weight:700}
 .room .host{font-family:var(--font-mono);color:var(--muted)}
