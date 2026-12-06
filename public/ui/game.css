@@ -172,7 +172,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
    Collected letters are solid in their colour, letters still to come are outlined in it, and the next one wears a ring
    (as letters near you do on the map). The stem's ends (the first two and last two, any letter) are white */
 .slots{display:flex;gap:3px;align-items:flex-end;flex-wrap:wrap}
-.sl{--c:var(--muted);--slu:calc(17px / 28);display:block;color:var(--c)}
+.sl{--c:var(--muted);--slu:calc(17px / 28 * var(--fit, 1));display:block;color:var(--c)}
 /* each letter's box is sized from what it draws (see nucSlot), so rows grow and shrink with the next letter */
 .sl svg{display:block;overflow:visible;width:calc(var(--w) * var(--slu));height:calc(var(--h) * var(--slu))}
 /* a collected letter that does not fit the recipe: raised a little */
@@ -265,7 +265,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
   #watchBar:not([hidden]) + .toast{bottom:124px}
   .toast{bottom:72px}
   .chip{width:16px;height:20px;font-size:var(--fs-xs);line-height:18px}
-  .sl{--slu:calc(15px / 28)}
+  .sl{--slu:calc(15px / 28 * var(--fit, 1))}
 }
 @media (prefers-reduced-motion:reduce){ .veil .dots i{animation:none} .toast{transition:none} .btn.go.pulse{animation:none} .sl.next .ring{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
 
