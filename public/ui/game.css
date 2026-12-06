@@ -177,8 +177,8 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .sl{--c:var(--muted);--slu:calc(17px / 28 * var(--fit, 1));display:block;color:var(--c)}
 /* each letter's box is sized from what it draws (see nucSlot), so rows grow and shrink with the next letter */
 .sl svg{display:block;overflow:visible;width:calc(var(--w) * var(--slu));height:calc(var(--h) * var(--slu))}
-/* a collected letter that does not fit the recipe: raised a little */
-.sl.junk svg{transform:translateY(-4px)}
+/* a collected letter that does not fit the recipe: upside down, the dot at the bottom, so it reads as out of place */
+.sl.junk svg{transform:scaleY(-1)}
 .sl.gap{margin-left:5px}
 .sl.next .ring{animation:nx 1.1s ease-in-out infinite}
 @keyframes nx{50%{opacity:.35}}
