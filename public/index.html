@@ -1230,17 +1230,24 @@ function wantedLetters(){
   return out;
 }
 /* one recipe letter, drawn with the map's letter (nucGlyph): a stem, then a solid dot, big for A and G, small for U and
-   C, the stem pointing down and every stem ending on the same line. Only the next letter you need is drawn full size,
-   with its letter and the ring a letter you need wears on the map; the rest are small letterless dots on the same stem
-   (collected: solid; still to come: at half opacity). A stem end whose partner is not known yet is white */
+   C, the stem pointing down and every stem ending on the same line. The next letter you need is drawn three times the
+   size, about as big as the letters on the map, with its letter and the ring a letter you need wears there; the rest
+   are small letterless dots on the same stem (collected: solid; still to come: at half opacity; collected but not
+   fitting the recipe, which folds into junk: a half-filled dot, raised a little). The stem keeps the interface's line
+   width at every size. A stem end whose partner is not known yet is white */
+const SLOT_K = 3;
 function nucSlot(b, st, label){
-  const pur = PUR[b] !== false && b, cur = !!st.next, L = !b ? 14 : pur ? 16 : 12, cy = 34 - L;
-  const big = !b ? 8 : pur ? 9.5 : 6.6, r = cur ? big : big * 0.6;
-  let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor"/><circle cx="14" cy="${cy}" r="${r}" fill="currentColor"/>`;
-  if (cur && label) g += `<text x="14" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${b ? (pur ? 11.5 : 9) : 8}" fill="var(--pond)">${label}</text>`;
-  if (cur) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
+  const pur = PUR[b] !== false && b, cur = !!st.next, k = cur ? SLOT_K : 1, L = (!b ? 14 : pur ? 16 : 12) * k, cy = 34 - L;
+  const big = (!b ? 8 : pur ? 9.5 : 6.6) * k, r = cur ? big : big * 0.6;
+  let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor"/><circle cx="14" cy="${cy}" r="${r}" fill="currentColor"${st.junk ? ' fill-opacity=".5"' : ''}/>`;
+  if (cur && label) g += `<text x="14" y="${cy + 0.5 * k}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${(b ? (pur ? 11.5 : 9) : 8) * k}" fill="var(--pond)">${label}</text>`;
+  if (cur) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 6}" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
   if (st.miss) g += `<circle cx="14" cy="${cy}" r="${r + 3}" fill="none" stroke="var(--warn)" stroke-width="2"/>`;
-  return `<svg viewBox="0 0 28 35" aria-hidden="true"${!st.done && !cur ? ' opacity=".5"' : ''}>${g}</svg>`;
+  const fade = !st.done && !cur && !st.junk ? ' opacity=".5"' : '';
+  if (!cur) return `<svg viewBox="0 0 28 35" aria-hidden="true"${fade}>${g}</svg>`;
+  /* the big one: a wider, taller box in the same units, so its stem still ends on the line the others end on */
+  const hw = r + 8, top = cy - r - 8, w = 2 * hw, h = 35 - top;
+  return `<svg viewBox="${14 - hw} ${top} ${w} ${h}" style="--w:${w};--h:${h}" class="big" aria-hidden="true">${g}</svg>`;
 }
 function slotsHtml(fn, pr){
   const L = recipeLen(fn), core = RECIPES[fn].length; let h = '';
@@ -1307,7 +1314,7 @@ function renderUI(){
   card.classList.toggle('ready', ready.length > 0);
   if (show){
     const extra = tail.length - tr.p.k, shown = Math.min(extra, 3);
-    const strays = extra > 0 ? (extra > shown ? `<span class="meta">+${extra - shown}</span>` : '') + tail.slice(extra - shown, extra).split('').map(b => `<span class="chip b${b}">${b}</span>`).join('') : '';
+    const strays = extra > 0 ? (extra > shown ? `<span class="meta">+${extra - shown}</span>` : '') + tail.slice(extra - shown, extra).split('').map(b => `<span class="sl junk b${b}" role="img" aria-label="${b}, does not fit">${nucSlot(b, {junk:true})}</span>`).join('') : '';
     const off = missNote(tr.fn, tr.p);
     const badge = (ready.length ? '<span class="go">Fold</span>' : '') + (off ? `<span class="off">1 off · ${off}</span>` : '');
     card.innerHTML = `<span class="hd"><span>${SEG.nameOf(tr.fn)}</span>${badge}</span>`
