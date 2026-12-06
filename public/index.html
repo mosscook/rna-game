@@ -1230,24 +1230,24 @@ function wantedLetters(){
   return out;
 }
 /* one recipe letter, drawn with the map's letter (nucGlyph): a stem, then a solid dot, big for A and G, small for U and
-   C, the stem pointing down and every stem ending on the same line. The next letter you need is drawn three times the
-   size, about as big as the letters on the map, with its letter and the ring a letter you need wears there; the rest
-   are small letterless dots on the same stem (collected: solid; still to come: at half opacity; collected but not
-   fitting the recipe, which folds into junk: a half-filled dot, raised a little). The stem keeps the interface's line
-   width at every size. A stem end whose partner is not known yet is white */
+   C, the stem pointing down and every stem ending on the same line. Every letter is drawn at three times the map's
+   proportions in the slot's units (SLOT_K), so the next letter you need is about as big as a letter on the map; it
+   carries its letter and the ring a letter you need wears there. The rest are letterless, at 60% of its size
+   (collected: solid; still to come: at half opacity; collected but not fitting the recipe, which folds into junk: a
+   half-filled dot, raised a little). The stem keeps the interface's line width at every size. Each letter's box fits
+   what it draws, so a row is as tall as its tallest letter. A stem end whose partner is not known yet is white */
 const SLOT_K = 3;
 function nucSlot(b, st, label){
-  const pur = PUR[b] !== false && b, cur = !!st.next, k = cur ? SLOT_K : 1, L = (!b ? 14 : pur ? 16 : 12) * k, cy = 34 - L;
+  const pur = PUR[b] !== false && b, cur = !!st.next, k = SLOT_K, L = (!b ? 14 : pur ? 16 : 12) * k * (cur ? 1 : 0.6), cy = 34 - L;
   const big = (!b ? 8 : pur ? 9.5 : 6.6) * k, r = cur ? big : big * 0.6;
   let g = `<line x1="14" y1="34" x2="14" y2="${cy}" stroke="currentColor"/><circle cx="14" cy="${cy}" r="${r}" fill="currentColor"${st.junk ? ' fill-opacity=".5"' : ''}/>`;
   if (cur && label) g += `<text x="14" y="${cy + 0.5 * k}" text-anchor="middle" dominant-baseline="central" font-family="var(--font-mono)" font-weight="700" font-size="${(b ? (pur ? 11.5 : 9) : 8) * k}" fill="var(--pond)">${label}</text>`;
   if (cur) g += `<circle class="ring" cx="14" cy="${cy}" r="${r + 6}" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
-  if (st.miss) g += `<circle cx="14" cy="${cy}" r="${r + 3}" fill="none" stroke="var(--warn)" stroke-width="2"/>`;
+  if (st.miss) g += `<circle cx="14" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--warn)" stroke-width="2"/>`;
   const fade = !st.done && !cur && !st.junk ? ' opacity=".5"' : '';
-  if (!cur) return `<svg viewBox="0 0 28 35" aria-hidden="true"${fade}>${g}</svg>`;
-  /* the big one: a wider, taller box in the same units, so its stem still ends on the line the others end on */
-  const hw = r + 8, top = cy - r - 8, w = 2 * hw, h = 35 - top;
-  return `<svg viewBox="${14 - hw} ${top} ${w} ${h}" style="--w:${w};--h:${h}" class="big" aria-hidden="true">${g}</svg>`;
+  /* the box, in the same units for every letter: wide enough for the dot and any ring, and the stem ends on its bottom line */
+  const pad = cur ? 8 : st.miss ? 6 : 1.5, hw = r + pad, top = cy - r - pad, w = 2 * hw, h = 35 - top;
+  return `<svg viewBox="${14 - hw} ${top} ${w} ${h}" style="--w:${w};--h:${h}" aria-hidden="true"${fade}>${g}</svg>`;
 }
 function slotsHtml(fn, pr){
   const L = recipeLen(fn), core = RECIPES[fn].length; let h = '';

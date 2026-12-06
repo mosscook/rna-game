@@ -171,12 +171,10 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 /* recipe slots, drawn like the letters on the map: a round head with its stem pointing down, all bottom-aligned.
    Collected letters are solid in their colour, letters still to come are outlined in it, and the next one wears a ring
    (as letters near you do on the map). The stem's ends (the first two and last two, any letter) are white */
-.slots{display:flex;gap:2px;align-items:flex-end}
-.sl{--c:var(--muted);--slu:calc(17px / 28);display:block;width:17px;height:21px;color:var(--c)}
-.sl svg{display:block;width:100%;height:100%;overflow:visible}
-/* the next letter: three times the size, in the same units (its box is wider and taller; see nucSlot) */
-.sl.next{width:auto;height:auto}
-.sl svg.big{width:calc(var(--w) * var(--slu));height:calc(var(--h) * var(--slu))}
+.slots{display:flex;gap:3px;align-items:flex-end;flex-wrap:wrap}
+.sl{--c:var(--muted);--slu:calc(17px / 28);display:block;color:var(--c)}
+/* each letter's box is sized from what it draws (see nucSlot), so rows grow and shrink with the next letter */
+.sl svg{display:block;overflow:visible;width:calc(var(--w) * var(--slu));height:calc(var(--h) * var(--slu))}
 /* a collected letter that does not fit the recipe: raised a little */
 .sl.junk svg{transform:translateY(-4px)}
 .sl.gap{margin-left:5px}
@@ -267,7 +265,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
   #watchBar:not([hidden]) + .toast{bottom:124px}
   .toast{bottom:72px}
   .chip{width:16px;height:20px;font-size:var(--fs-xs);line-height:18px}
-  .sl{width:15px;height:19px;--slu:calc(15px / 28)}
+  .sl{--slu:calc(15px / 28)}
 }
 @media (prefers-reduced-motion:reduce){ .veil .dots i{animation:none} .toast{transition:none} .btn.go.pulse{animation:none} .sl.next .ring{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
 
