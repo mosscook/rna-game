@@ -43,6 +43,9 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
 .trk.ready{border-color:var(--stain);box-shadow:0 0 0 var(--line-w) var(--stain),var(--shadow-float)}
 .trk.ready .go{color:var(--stain)}
 .trk .row{display:flex;gap:6px;align-items:flex-end;justify-content:center}
+/* the compact card keeps one height whichever letter is next: tall enough for the biggest, a next A or G (85.5 units
+   tall in nucSlot), so it does not jump as the letters change */
+.trk .row{min-height:calc(85.5 * 17px / 28)}
 .trk .off{font:700 var(--fs-xs)/1 var(--font-body);color:var(--warn)}
 .fab{position:absolute;right:var(--gap-edge);top:var(--gap-edge);height:var(--ctl-sm);padding:0 12px;border-radius:var(--r-pill);cursor:pointer;font-size:var(--fs-md);font-weight:700}
 .fab:hover,.trk:hover{border-color:var(--ink)}
@@ -268,6 +271,7 @@ input,textarea,[contenteditable],.tool pre{-webkit-user-select:text;user-select:
   .toast{bottom:72px}
   .chip{width:16px;height:20px;font-size:var(--fs-xs);line-height:18px}
   .sl{--slu:calc(15px / 28 * var(--fit, 1))}
+  .trk .row{min-height:calc(85.5 * 15px / 28)}
 }
 @media (prefers-reduced-motion:reduce){ .veil .dots i{animation:none} .toast{transition:none} .btn.go.pulse{animation:none} .sl.next .ring{animation:none} .hint,.coach.pop{animation:none} .lens .grain{animation:none} }
 
