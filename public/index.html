@@ -713,6 +713,7 @@ function showJoin(){
   $('sheet').querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => {
     const i = +b.dataset.i, nx = 'AUGC'['AUGC'.indexOf(codon[i]) + 1] || 'A';
     codon = codon.slice(0, i) + nx + codon.slice(i + 1); showJoin();
+    $('sheet').querySelector(`[data-i="${i}"]`).focus();   /* stay on the letter, so pressing again (Enter, a controller's A) keeps changing it */
   }));
   $('begin').addEventListener('click', begin); $('begin').focus();
   $('joinBack').addEventListener('click', showStart);
@@ -1371,6 +1372,7 @@ let stick = null, touchMode = false;
    Whichever was used last, keys, mouse or touch, steers. */
 const KEY_DIR = {ArrowUp:[0, -1], ArrowDown:[0, 1], ArrowLeft:[-1, 0], ArrowRight:[1, 0], w:[0, -1], s:[0, 1], a:[-1, 0], d:[1, 0]};
 const keysDown = new Set(); let keyMode = false;
+let padMode = false, padAim = {x:0, y:0};   /* a game controller's stick (see "gamepad" below) */
 const keyOf = e => KEY_DIR[e.key] ? e.key : KEY_DIR[e.key.toLowerCase()] ? e.key.toLowerCase() : null;
 /* where the player is steering, in the world, or null for nowhere yet */
 function aimAt(){
@@ -1380,6 +1382,12 @@ function aimAt(){
     let dx = 0, dy = 0; for (const k of keysDown){ dx += KEY_DIR[k][0]; dy += KEY_DIR[k][1]; }
     const len = Math.hypot(dx, dy); if (!len) return {x:h.x, y:h.y};
     return {x:clamp(h.x + dx / len * 400, 5, W - 5), y:clamp(h.y + dy / len * 400, 5, H - 5)};
+  }
+  if (padMode){
+    /* a controller's stick: tilted a little swims slowly, all the way at full speed, centred eases to a stop */
+    const len = Math.hypot(padAim.x, padAim.y); if (!len) return {x:h.x, y:h.y};
+    const reach = 40 + 360 * Math.min(1, len);
+    return {x:clamp(h.x + padAim.x / len * reach, 5, W - 5), y:clamp(h.y + padAim.y / len * reach, 5, H - 5)};
   }
   if (touchMode){
     if (!stick) return {x:h.x, y:h.y};
@@ -1399,7 +1407,7 @@ function aimPlayer(){
 const local = e => { const r = tc.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; };
 function setPointer(e){ pointer = local(e); }
 tc.addEventListener('pointerdown', e => {
-  keyMode = false;
+  keyMode = false; padMode = false;
   if (e.pointerType === 'mouse'){ touchMode = false; setPointer(e); return; }
   touchMode = true;
   if (stick) return;   /* one finger steers; others are ignored */
@@ -1407,7 +1415,7 @@ tc.addEventListener('pointerdown', e => {
   try { tc.setPointerCapture(e.pointerId); } catch(err){}
 });
 tc.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse'){ if (keyMode && pointer){ const at = local(e); if (Math.hypot(at.x - pointer.x, at.y - pointer.y) < 6) return; } keyMode = false; touchMode = false; setPointer(e); return; }
+  if (e.pointerType === 'mouse'){ if ((keyMode || padMode) && pointer){ const at = local(e); if (Math.hypot(at.x - pointer.x, at.y - pointer.y) < 6) return; } keyMode = false; padMode = false; touchMode = false; setPointer(e); return; }
   if (stick && e.pointerId === stick.id){ const at = local(e); stick.x = at.x; stick.y = at.y; }
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => tc.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; }));
@@ -1853,7 +1861,7 @@ document.addEventListener('keydown', e => {
   if (sk && !(watchingNow && sk.startsWith('Arrow'))){
     e.preventDefault();
     if (watchingNow) return;
-    keysDown.add(sk); keyMode = true; touchMode = false; return;
+    keysDown.add(sk); keyMode = true; touchMode = false; padMode = false; return;
   }
   const onButton = e.target instanceof HTMLButtonElement;
   if (e.key === ' ' || e.key === 'f' || e.key === 'F'){
@@ -1876,6 +1884,112 @@ document.addEventListener('keydown', e => {
   else if (DEV && (e.key === 'b' || e.key === 'B')) toggleBiomes();
   else if (e.key === 't' || e.key === 'T') { showThoughts = !showThoughts; say(showThoughts ? 'Showing what the bots are thinking.' : 'Bot thoughts hidden.'); }
 });
+
+/* ---------- gamepad: a standard controller (Xbox, PlayStation, Switch Pro or a generic USB pad) ----------
+   In the soup: the left stick or the d-pad steers (a little tilt swims slowly, all the way is full speed). A folds,
+   X drops, Y opens Segments, LB / RB watch other strands (and switch between them), B goes back to your own strand,
+   Start pauses (single player) or starts the round (a room's host in the lobby), and Back / Select opens Settings.
+   On a sheet or panel (start, name picker, results, Segments, Settings): the stick or d-pad moves between its buttons,
+   A presses one, B goes back. The stick counts as in charge once it moves; a mouse, a key or a finger takes over again.
+   Buttons by the browser's "standard" mapping, which is what Chrome on a Chromebook gives a known controller. */
+const PAD = {A:0, B:1, X:2, Y:3, LB:4, RB:5, BACK:8, START:9, RS:11, UP:12, DOWN:13, LEFT:14, RIGHT:15};
+const PAD_DEAD = 0.25;
+let padHeld = [], padRepeat = null, padSeen = false;
+/* where the sticks and d-pad point, as one vector with a length of 0 to 1 */
+function padVector(g){
+  let x = g.axes[0] || 0, y = g.axes[1] || 0;
+  const len = Math.hypot(x, y);
+  if (len < PAD_DEAD){ x = 0; y = 0; }
+  else { const k = Math.min(1, (len - PAD_DEAD) / (1 - PAD_DEAD)) / len; x *= k; y *= k; }
+  const on = i => g.buttons[i] && g.buttons[i].pressed;
+  const dx = (on(PAD.RIGHT) ? 1 : 0) - (on(PAD.LEFT) ? 1 : 0), dy = (on(PAD.DOWN) ? 1 : 0) - (on(PAD.UP) ? 1 : 0);
+  if (dx || dy){ const l = Math.hypot(dx, dy); x = dx / l; y = dy / l; }
+  return {x, y};
+}
+/* the sheet, menu or panel that the pad is moving around in, or null in the soup */
+function padLayer(){
+  if (!$('menu').hidden) return $('menu');
+  if (!$('overlay').hidden) return $('overlay');
+  if (panelOpen) return $('panel');
+  return null;
+}
+const PAD_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const padTargets = layer => [...layer.querySelectorAll(PAD_FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest('[hidden], [inert]') && getComputedStyle(el).visibility !== 'hidden');
+/* move focus to the nearest button in a direction (d = [dx, dy]); with nothing focused yet, the main button or the first */
+function padMove(layer, d){
+  const all = padTargets(layer); if (!all.length) return;
+  const cur = document.activeElement;
+  if (!all.includes(cur)){ (all.find(el => el.matches('.btn.go')) || all[0]).focus(); return; }
+  /* a volume slider takes left and right itself */
+  if (cur.type === 'range' && d[0]){ cur.value = clamp(+cur.value + d[0] * (+cur.step || 0.05), +cur.min, +cur.max); cur.dispatchEvent(new Event('input', {bubbles:true})); cur.dispatchEvent(new Event('change', {bubbles:true})); return; }
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of all){
+    if (el === cur) continue;
+    const q = el.getBoundingClientRect(), ex = q.left + q.width / 2, ey = q.top + q.height / 2;
+    const along = (ex - cx) * d[0] + (ey - cy) * d[1], across = Math.abs((ex - cx) * d[1] - (ey - cy) * d[0]);
+    if (along <= 2) continue;
+    const score = along + across * 2;
+    if (score < bestScore){ bestScore = score; best = el; }
+  }
+  if (best){ best.focus(); best.scrollIntoView({block:'nearest'}); }
+}
+/* B: close the layer, or go back a step */
+function padBack(layer){
+  if (layer === $('menu')) openMenu(false);
+  else if (layer === $('panel')) openPanel(false, true);
+  else { const b = $('joinBack') || $('toStart'); if (b) b.click(); }
+}
+function pollPad(dt){
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const g = pads.find(p => p.connected && p.mapping === 'standard') || pads.find(p => p.connected);
+  if (!g){ padAim = {x:0, y:0}; padHeld = []; return; }
+  const now = g.buttons.map(b => !!(b && b.pressed)), was = padHeld; padHeld = now;
+  const hit = i => now[i] && !was[i];
+  const v = padVector(g), moved = Math.hypot(v.x, v.y) > 0;
+  if (!padSeen && (moved || now.some(Boolean))){ padSeen = true; say('Controller ready: stick steers, A folds, X drops, Y segments.'); }
+  document.documentElement.classList.toggle('padNav', padMode || (padSeen && !!padLayer()));
+  const layer = padLayer();
+  if (layer){
+    padAim = {x:0, y:0};
+    /* one step per push, then a step every 0.15 s while held */
+    const dir = !moved ? null : Math.abs(v.x) > Math.abs(v.y) ? [Math.sign(v.x), 0] : [0, Math.sign(v.y)];
+    if (!dir) padRepeat = null;
+    else if (!padRepeat || padRepeat.d[0] !== dir[0] || padRepeat.d[1] !== dir[1]){ padRepeat = {d:dir, t:0.35}; padMove(layer, dir); }
+    else if ((padRepeat.t -= dt) <= 0){ padRepeat.t = 0.15; padMove(layer, dir); }
+    if (hit(PAD.A)){
+      const el = document.activeElement;
+      const all = padTargets(layer), go = all.find(b => b.matches('.btn.go'));
+      /* nothing chosen yet: A presses the main button (Play, Join, Start new game), or picks the first */
+      if (all.includes(el)) el.click(); else if (go){ go.focus(); go.click(); } else padMove(layer, [0, 1]);
+    }
+    if (hit(PAD.B)) padBack(layer);
+    if (hit(PAD.Y) && layer === $('panel')) openPanel(false, true);
+    if (hit(PAD.BACK) && layer === $('menu')) openMenu(false);
+    if (hit(PAD.START) && layer === $('menu')) openMenu(false);
+    return;
+  }
+  padRepeat = null;
+  const watchingNow = watchId != null || watchOnly;
+  /* steering: the stick takes over once it moves, and keeps it (centred, the strand eases to a stop) until a mouse, key or finger */
+  padAim = v;
+  if (moved && !watchingNow && me){ padMode = true; keyMode = false; touchMode = false; }
+  if (watchingNow){
+    if (hit(PAD.RB) || hit(PAD.RIGHT)){ setTour(false); cycle(1); }
+    if (hit(PAD.LB) || hit(PAD.LEFT)){ setTour(false); cycle(-1); }
+    if (hit(PAD.RS)) setFullMap(!fullMap);
+    if (hit(PAD.B)) stopWatching();
+    if (hit(PAD.A) && watchOnly && !$('wPlay').hidden) $('wPlay').click();
+  } else {
+    if (hit(PAD.A) && world.state === 'play' && me && !paused && !doFold(me)) say('Nothing to fold yet.');
+    if (hit(PAD.X) && world.state === 'play' && me && !paused) doDrop(me);
+    if ((hit(PAD.RB) || hit(PAD.LB)) && !lesson) cycle(hit(PAD.RB) ? 1 : -1);
+  }
+  if (hit(PAD.Y) && !watchingNow) openPanel(true, true);
+  if (hit(PAD.START)){ if (net && net.isHost && !$('lobbyBar').hidden) $('bStart').click(); else if (!net) togglePause(); else openMenu(true); }
+  if (hit(PAD.BACK)) openMenu(true);
+}
+window.addEventListener('gamepaddisconnected', () => { padHeld = []; padAim = {x:0, y:0}; if (padMode){ padMode = false; say('Controller disconnected.'); } });
 
 /* keyboard: while a sheet is up (start, join, results), Tab stays in it: everything behind it is inert */
 {
@@ -1905,6 +2019,7 @@ function start(){
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; W = MAP.W; H = MAP.H;
     if (lookWorld !== !!MAP.world){ lookWorld = !!MAP.world; syncLookPanel(); }   /* only the generated world has these looks */
     veilTick();
+    pollPad(raw);
     watchRipples();
     fpsT += raw; fpsN++; if (fpsT >= 1)   /* real time, so a frame rate under 10 is reported as it is */{ window.__fps = fpsN / fpsT; fpsT = 0; fpsN = 0; watchSpeed(); }
     /* steps of 1/60 s, as in the specimen, so swimming feels the same at any frame rate. When frames are slow, steps of
