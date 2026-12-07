@@ -23,7 +23,7 @@ h2{font:700 var(--fs-lg)/1.2 var(--font-display);margin:0;text-wrap:balance}
 p{margin:0}
 ul,ol{margin:0;padding:0;list-style:none}
 button{font-family:inherit;color:inherit}
-:focus-visible{outline:var(--line-w) solid var(--stain);outline-offset:2px}
+:focus-visible,.padNav :focus{outline:var(--line-w) solid var(--stain);outline-offset:2px}   /* .padNav: a game controller is moving focus (index.html) */
 kbd{font:700 var(--fs-2xs)/1 var(--font-mono);border:var(--line-w) solid currentColor;border-radius:var(--r-2xs);padding:2px 4px;margin-left:6px;opacity:.7}
 
 /* ---------- surfaces ---------- */

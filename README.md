@@ -15,7 +15,9 @@ Room names can use letters, numbers and dashes, up to 32 characters. They aren't
 
 ## Steering
 
-A mouse steers toward the pointer. Arrow keys or WASD steer too (two at once go diagonally; letting go stops), and whichever was used last is in charge; while you are watching, the arrow keys switch strands instead. On touch screens, wherever a finger lands becomes a joystick: drag away from that spot to steer (a short drag swims slowly, about 70 px is full speed), and lift to stop. A faint ring shows while a finger is down. On small screens the lines of science about each place are skipped, since they cover too much of the soup.
+A mouse steers toward the pointer. Arrow keys or WASD steer too (two at once go diagonally; letting go stops), and whichever was used last is in charge; while you are watching, the arrow keys switch strands instead. On touch screens, wherever a finger lands becomes a joystick: drag away from that spot to steer (a short drag swims slowly, about 70 px is full speed), and lift to stop. A faint ring shows while a finger is down.
+
+A game controller works too (Xbox, PlayStation, Switch Pro or a generic USB pad, through the browser's Gamepad API; nothing to install). The left stick or the d-pad steers, and a small tilt swims slowly. **A** folds, **X** drops, **Y** opens Segments, **LB / RB** watch other strands and switch between them, **B** goes back to your own strand, **Start** pauses (single player) or starts the round (a room's host in the lobby), and **Back / Select** opens Settings. On the start screen, the name picker, the results, Segments and Settings, the stick or d-pad moves between buttons, **A** presses one and **B** goes back (on a name letter, each A changes it). Whichever was used last, controller, mouse, keys or touch, steers. The code is under "gamepad" in index.html. On small screens the lines of science about each place are skipped, since they cover too much of the soup.
 
 ## Start screen and Learn
 
