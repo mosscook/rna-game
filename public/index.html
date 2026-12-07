@@ -689,34 +689,31 @@ function begin(){ if (net) return joinRoom(); if (sim.state !== 'ready') return;
    drawn like the Segments menu's next letter (nucSlot), half as big again; tapping it steps to the next letter */
 let codon = 'AUG';
 try { const c = localStorage.getItem('soup.codon'); if (/^[AUGC]{3}$/.test(c || '')) codon = c; } catch(e){}
-/* names already in this room: the join screen starts on a free codon and the dice only rolls free ones */
+/* names already in this room: if the remembered codon is taken, the join screen starts on the next free one */
 let taken = new Set(), namesAsked = false;
 const ALL_CODONS = [...'AUGC'].flatMap(a => [...'AUGC'].flatMap(b => [...'AUGC'].map(c => a + b + c)));
-const freeCodon = () => { const free = ALL_CODONS.filter(c => !taken.has(c)); return free.length ? free[Math.floor(Math.random() * free.length)] : codon; };
+const freeCodon = () => { const at = ALL_CODONS.indexOf(codon); for (let k = 1; k <= ALL_CODONS.length; k++){ const c = ALL_CODONS[(at + k) % ALL_CODONS.length]; if (!taken.has(c)) return c; } return codon; };
 async function askNames(){
   namesAsked = true;
   try {
     const r = await fetch(`/names/${ROOM}`, {cache:'no-store'}); if (!r.ok) return;
     taken = new Set((await r.json()).taken || []);
-    if (taken.has(codon)){ codon = freeCodon(); if (!$('overlay').hidden && $('dice')) showJoin(); }
+    if (taken.has(codon)){ codon = freeCodon(); if (!$('overlay').hidden && $('joinBack')) showJoin(); }
   } catch(e){}
 }
 function showJoin(){
   if (!namesAsked) askNames();
   $('overlay').hidden = false;
-  $('sheet').innerHTML = `<h2>Room ${ROOM}</h2>
-    <p>Pick your name: a three-letter codon.</p>
-    <div class="codon" role="group" aria-label="Codon name">${[0, 1, 2].map(i => `<button type="button" class="cd b${codon[i]}" data-i="${i}" aria-label="Letter ${i + 1}: ${codon[i]}"><span class="sl">${nucSlot(codon[i], {next:true, bare:true}, codon[i])}</span></button>`).join('')}
-      <button type="button" class="cd dice" id="dice" aria-label="Random codon">&#8635;</button></div>
+  $('sheet').innerHTML = `<h2>Select name</h2>
+    <div class="codon" role="group" aria-label="Codon name">${[0, 1, 2].map(i => `<button type="button" class="cd b${codon[i]}" data-i="${i}" aria-label="Letter ${i + 1}: ${codon[i]}"><span class="sl">${nucSlot(codon[i], {next:true, bare:true}, codon[i])}</span></button>`).join('')}</div>
     <p class="fine" id="nameNote">${taken.has(codon) ? `Someone in this room is already ${codon}. Pick another so people can tell you apart.` : taken.size ? `${taken.size} ${taken.size === 1 ? 'name is' : 'names are'} taken here; ${codon} is free.` : ''}</p>
-    <button class="btn go" type="button" id="begin">Join</button>
-    <button class="alt" type="button" id="joinBack">Back</button>
+    <button class="btn go" type="button" id="begin">Join ${ROOM}</button>
+    <button class="btn" type="button" id="joinBack">Back</button>
     <p class="fine" id="netStatus"></p>`;
   $('sheet').querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => {
     const i = +b.dataset.i, nx = 'AUGC'['AUGC'.indexOf(codon[i]) + 1] || 'A';
     codon = codon.slice(0, i) + nx + codon.slice(i + 1); showJoin();
   }));
-  $('dice').addEventListener('click', () => { codon = freeCodon(); showJoin(); });
   $('begin').addEventListener('click', begin); $('begin').focus();
   $('joinBack').addEventListener('click', showStart);
 }
